@@ -1,4 +1,4 @@
-# Under-TV Clock — Project Charter v0.1
+# Under-TV Clock — Project Charter v0.2
 
 ## Overview
 
@@ -16,7 +16,7 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
 | 1.2" 4-Digit 7-Segment Display w/I2C Backpack, Red, STEMMA QT | Adafruit #1270 (via DigiKey — confirm stock) | Colon built into the display glass; ~5 min soldering to attach digit module to backpack |
 | DS3231 Precision RTC – STEMMA QT | Adafruit #5188 | Requires CR1220 coin cell (not included) |
 | VEML7700 ambient light sensor, STEMMA QT | Adafruit #4162 | Drives auto-dim |
-| 0.96" SSD1306 OLED, I2C, 128x64 | Hosyond 5-pack (Amazon) | Qty needed: 1; pack gives spares |
+| 0.96" SSD1306 OLED, I2C, 128x64 | Hosyond 5-pack (Amazon) | Qty needed: 1; pack gives spares. Bare 4-pin header, not STEMMA QT — soldered onto the I2C bus (see GPIO budget) |
 | 7mm momentary pushbutton, prewired, SPST | Gebildet 12-pack (Amazon) | Qty needed: 2; pack gives spares for future projects |
 | STEMMA QT cables | Qty 3 | Feather → 7-seg → RTC → VEML7700 chain |
 | CR1220 coin cell | — | For DS3231 backup |
@@ -31,12 +31,18 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
 | 7-segment backpack | 0x70 (jumper-adjustable 0x70–0x77) |
 
 ### GPIO budget
-- I2C bus (SDA/SCL): 2 pins, shared by all four I2C devices above
-- 2x buttons: 2 pins, assigned to Feather's input-only analog pins (A2/A3) — these lack internal pull resistors, so each button needs an external pull-up or pull-down resistor
-- No SPI wiring needed (OLED is I2C)
+- I2C bus (SDA/SCL): 2 pins, shared by all four I2C devices. STEMMA QT chain
+  covers the 7-seg, RTC, and VEML7700; the OLED is soldered directly to the
+  Feather's SDA/SCL pads (no adapter cable for this build).
+- 2x buttons: 2 ordinary GPIOs (GPIO32 and GPIO33), `INPUT_PULLUP`, buttons
+  switch to GND — no external resistors. Avoid GPIO12 (boot strapping pin) and
+  GPIO13 (onboard red LED).
+- No SPI wiring needed (OLED is I2C).
 
 ## Firmware & Behavior Decisions
 
+- **Framework:** PlatformIO + Arduino core (same toolchain as
+  office-co2-monitor). Captive-portal patterns reusable from AirBox.
 - **Time storage:** DS3231 always stores UTC. Local time/DST computed at display
   time via POSIX TZ string (`EST5EDT,M3.2.0,M11.1.0`) — no custom transition-date
   logic, survives DST rule changes as a one-string edit.
@@ -46,14 +52,28 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
   cycles. Toggled by button 1.
 - **Brightness:** HT16K33's native 16-step register, driven by VEML7700 lux
   reading with hysteresis smoothing to avoid flicker at borderline light levels.
+  Curve endpoints (min brightness, and whether to blank the display entirely
+  below a lux threshold at night) exposed as MQTT-tunable settings so dark-room
+  behavior can be dialed in after the enclosure is built — no reflash needed.
+- **Lux calibration:** VEML7700 sits behind a transparent PETG window (see
+  Enclosure), which attenuates readings somewhat — apply a scale factor in
+  firmware, calibrated once against open-air readings.
+- **OTA updates:** ElegantOTA. Device lives behind/under the TV; no USB fishing
+  for firmware tweaks.
 - **Colon:** Built into the 7-segment display glass — no separate hardware or
   alignment work required.
 - **Diffusion:** Not needed — 7-segment digits are self-diffusing through their
   own plastic segment windows.
 - **WiFi setup:** No hardcoded credentials. Boots to AP + captive portal if
-  unconfigured. OLED displays a WiFi-join QR code (`WIFI:T:WPA;S:<SSID>;P:<password>;;`)
-  plus the portal IP as fallback text (iOS sometimes needs manual "Join without
-  Internet" instead of auto-popping the portal).
+  unconfigured. AP SSID/password are firmware-chosen and deliberately short,
+  keeping the WiFi-join QR (`WIFI:T:WPA;S:<SSID>;P:<password>;;`) at QR
+  version 2 (25×25 modules) — renders at 2px/module on the OLED with a quiet
+  zone, comfortably scannable. OLED also shows the portal IP as fallback text
+  (iOS sometimes needs manual "Join without Internet" instead of auto-popping
+  the portal).
+- **Settings auth:** Exposure is settings-only (no secrets beyond WiFi creds),
+  so risk is limited — but lock down the config/OTA endpoints anyway: AP is
+  WPA2, and the web UI (portal in STA mode + ElegantOTA page) gets basic auth.
 - **OLED behavior:** Default off. Button 2 wakes it to show the AP/QR screen;
   auto-timeout back to off after 30–60s of inactivity. Reserved for future use
   otherwise (status/diagnostics screen TBD).
@@ -63,7 +83,8 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
 MQTT discovery, entities auto-created on the HA side:
 
 - **Brightness:** manual override control (0–15) plus an auto/manual mode
-  switch — auto mode defers to the VEML7700-driven curve.
+  switch — auto mode defers to the VEML7700-driven curve. Auto-curve tuning
+  knobs (min brightness, night-blank lux threshold) exposed as number entities.
 - **NTP sync:** configurable NTP server source (default public pool, with the
   option to point at a different host — useful once the Stratum-1 NTP server
   project is running), a manual "sync now" trigger, and a last-synced-time
@@ -75,16 +96,33 @@ MQTT discovery, entities auto-created on the HA side:
 ## Enclosure
 
 - Designed in SolidWorks, printed on the H2D or A1 Mini.
+- Layout (left/right order TBD): VEML7700 on one side, 7-segment display in the
+  middle, OLED on the opposite side. Longer enclosure, but gives each element
+  its own zone.
+- VEML7700 recessed behind a transparent PETG window, positioned so it reads
+  room light without line-of-sight to the red digits (avoids an auto-dim
+  feedback loop; firmware hysteresis is the backstop, placement is the fix).
 - Open cutout for the 7-segment face — no tint or diffuser window.
-- Separate cutouts for OLED and both buttons — physical layout not yet
-  finalized.
+- Cutouts for OLED and both buttons.
 
 ## Open Items
 
-- OLED/button physical layout within the enclosure
-- QR code size/scannability on a 128x64 display — the usable QR area is
-  roughly 64x64px, which may be tight for reliable phone-camera scanning
-  depending on WiFi credential length. Worth testing early; keep the fallback
-  IP-address text as a backup path regardless.
+- Enclosure detail design: exact side-by-side dimensions, button placement,
+  VEML7700 recess/baffle geometry
+- Night behavior tuning (min brightness vs. full blank below threshold) — do
+  after enclosure is built and sensor is in final position, via the MQTT knobs
+- Quick QR scannability sanity check on real hardware (low risk now that AP
+  creds are firmware-chosen and short; IP fallback text stays regardless)
 - Wiring diagram / breadboard validation before final assembly
 - Confirm DigiKey stock on the 7-segment display (#1270) at order time
+
+## Changelog
+
+- **v0.2 (2026-07-02):** Buttons moved from input-only A2/A3 to GPIO32/33 with
+  internal pull-ups (no external resistors). OLED bus connection decided:
+  soldered, no adapter cable. AP credentials firmware-chosen/short to bound QR
+  size; basic auth on config/OTA endpoints. Enclosure layout: lux | 7-seg |
+  OLED, VEML7700 recessed behind clear PETG window with firmware lux scale
+  factor. Night-dimming behavior made MQTT-tunable, tuning deferred until
+  enclosure exists. OTA via ElegantOTA. Framework: PlatformIO + Arduino.
+- **v0.1:** Initial charter.

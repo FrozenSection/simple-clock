@@ -113,6 +113,9 @@ MQTT discovery, entities auto-created on the HA side:
   after enclosure is built and sensor is in final position, via the MQTT knobs
 - Quick QR scannability sanity check on real hardware (low risk now that AP
   creds are firmware-chosen and short; IP fallback text stays regardless)
+- Breadboard check: the 1.2" backpack's LED supply (V+) wants 5V for full
+  brightness — STEMMA QT carries 3.3V only. If digits are dim on QT power
+  alone, jumper V+ to the Feather's USB (5V) pin
 - Wiring diagram / breadboard validation before final assembly
 - Confirm DigiKey stock on the 7-segment display (#1270) at order time
 

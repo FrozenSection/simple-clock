@@ -1,4 +1,4 @@
-# Under-TV Clock — Project Charter v0.2
+# Under-TV Clock — Project Charter v0.3
 
 ## Overview
 
@@ -49,7 +49,7 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
 - **Time source:** NTP resyncs the RTC periodically; RTC covers boot-before-WiFi
   and any outages.
 - **12/24-hour format:** Stored in NVS (`Preferences` library), survives power
-  cycles. Toggled by button 1.
+  cycles. Toggled by button 1. No PM indicator in 12-hour mode.
 - **Brightness:** HT16K33's native 16-step register, driven by VEML7700 lux
   reading with hysteresis smoothing to avoid flicker at borderline light levels.
   Curve endpoints (min brightness, and whether to blank the display entirely
@@ -61,7 +61,9 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
 - **OTA updates:** ElegantOTA. Device lives behind/under the TV; no USB fishing
   for firmware tweaks.
 - **Colon:** Built into the 7-segment display glass — no separate hardware or
-  alignment work required.
+  alignment work required. Lit solid whenever time is shown — no blinking
+  (distraction in a busy family room). Off in setup mode. NTP-sync health is
+  visible in HA diagnostics and on the OLED status screen instead.
 - **Diffusion:** Not needed — 7-segment digits are self-diffusing through their
   own plastic segment windows.
 - **WiFi setup:** No hardcoded credentials. Boots to AP + captive portal if
@@ -74,9 +76,16 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
 - **Settings auth:** Exposure is settings-only (no secrets beyond WiFi creds),
   so risk is limited — but lock down the config/OTA endpoints anyway: AP is
   WPA2, and the web UI (portal in STA mode + ElegantOTA page) gets basic auth.
-- **OLED behavior:** Default off. Button 2 wakes it to show the AP/QR screen;
-  auto-timeout back to off after 30–60s of inactivity. Reserved for future use
-  otherwise (status/diagnostics screen TBD).
+- **Setup-mode display:** While in AP/portal mode the 7-seg shows `SEt`
+  (S, E, and lowercase t all render cleanly on 7-segment; "setup" doesn't fit
+  in 4 digits). Fall back to dashes if it proves illegible on real glass.
+- **OLED behavior:** Default off; auto-timeout back to off after 30–60s of
+  inactivity. Button 2 short press wakes it: QR/AP setup screen when
+  unconfigured, status screen (SSID, IP, RSSI, last sync, lux/brightness) when
+  configured.
+- **Button long-press:** Button 2 held 5 s = forget WiFi and return to AP setup
+  mode. OLED wakes on press; from 3 s it shows a reset warning countdown, and
+  releasing early cancels. Button 1 long-press unassigned for now.
 
 ## Home Assistant / MQTT Integration
 
@@ -96,19 +105,21 @@ MQTT discovery, entities auto-created on the HA side:
 ## Enclosure
 
 - Designed in SolidWorks, printed on the H2D or A1 Mini.
-- Layout (left/right order TBD): VEML7700 on one side, 7-segment display in the
-  middle, OLED on the opposite side. Longer enclosure, but gives each element
-  its own zone.
+- Layout (as you face the clock): VEML7700 on the left, 7-segment display in
+  the middle, OLED on the right. Longer enclosure, but gives each element its
+  own zone.
 - VEML7700 recessed behind a transparent PETG window, positioned so it reads
   room light without line-of-sight to the red digits (avoids an auto-dim
   feedback loop; firmware hysteresis is the backstop, placement is the fix).
 - Open cutout for the 7-segment face — no tint or diffuser window.
-- Cutouts for OLED and both buttons.
+- OLED cutout on the front; both buttons on the rear panel — rarely touched
+  after setup. Rear presses push the unit backward, so either grippy feet or a
+  recessed/top-edge button pocket so a press doesn't slide the clock.
 
 ## Open Items
 
-- Enclosure detail design: exact side-by-side dimensions, button placement,
-  VEML7700 recess/baffle geometry
+- Enclosure detail design: exact side-by-side dimensions, rear button
+  placement/recess, VEML7700 recess/baffle geometry
 - Night behavior tuning (min brightness vs. full blank below threshold) — do
   after enclosure is built and sensor is in final position, via the MQTT knobs
 - Quick QR scannability sanity check on real hardware (low risk now that AP
@@ -121,6 +132,11 @@ MQTT discovery, entities auto-created on the HA side:
 
 ## Changelog
 
+- **v0.3 (2026-07-02):** UI decisions: colon solid, never blinks; no PM dot in
+  12-hour mode; button 2 5-second long-press = WiFi reset with OLED warning
+  countdown from 3 s; 7-seg shows `SEt` in setup mode; OLED short-press shows a
+  status screen once configured (QR screen only when unconfigured). Enclosure:
+  lux left / OLED right as faced; buttons moved to the rear panel.
 - **v0.2 (2026-07-02):** Buttons moved from input-only A2/A3 to GPIO32/33 with
   internal pull-ups (no external resistors). OLED bus connection decided:
   soldered, no adapter cable. AP credentials firmware-chosen/short to bound QR

@@ -60,6 +60,9 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
   cycles. Changed via portal settings page / HA — no physical button (usage
   would be near zero; serial `f` command covers the bench meanwhile). No PM
   indicator in 12-hour mode.
+- **Display power (decided):** the 7-seg runs on STEMMA QT 3.3V only — no 5V
+  V+ jumper. Peak brightness is lower than spec and that's the point:
+  reasonable and understated for the living room.
 - **Brightness:** HT16K33's native 16-step register, driven by VEML7700 lux
   reading with hysteresis smoothing to avoid flicker at borderline light levels.
   Curve endpoints (min brightness, and whether to blank the display entirely
@@ -135,6 +138,8 @@ MQTT discovery, entities auto-created on the HA side:
 - VEML7700 recessed behind a transparent PETG window, positioned so it reads
   room light without line-of-sight to the red digits (avoids an auto-dim
   feedback loop; firmware hysteresis is the backstop, placement is the fix).
+  Cut the breakout's green power-LED jumper — it sits next to the sensor and
+  would glow through the window and bias night readings.
 - Open cutout for the 7-segment face — no tint or diffuser window.
 - OLED cutout on the front; the single button on the rear panel — rarely
   touched after setup. Rear presses push the unit backward, so either grippy
@@ -147,14 +152,15 @@ MQTT discovery, entities auto-created on the HA side:
   placement/recess, VEML7700 recess/baffle geometry
 - Night behavior tuning (min brightness vs. full blank below threshold) — do
   after enclosure is built and sensor is in final position, via the MQTT knobs
-- Breadboard check: the 1.2" backpack's LED supply (V+) wants 5V for full
-  brightness — STEMMA QT carries 3.3V only. If digits are dim on QT power
-  alone, jumper V+ to the Feather's USB (5V) pin
 - Wiring diagram / breadboard validation before final assembly
 - Confirm DigiKey stock on the 7-segment display (#1270) at order time
 
 ## Changelog
 
+- **v0.9 (2026-07-03):** Enclosure phase kickoff. Display power decided: QT
+  3.3V only, no 5V jumper (understated brightness preferred). VEML7700 power
+  LED jumper to be cut (sensor-adjacent glow). docs/DIMENSIONS.md added as
+  the SolidWorks cross-check sheet.
 - **v0.8 (2026-07-03):** Post-completion audit + hardening pass (fw v0.3.7,
   OTA-delivered, fixes verified live): HTML-escaping of all portal echoes
   (incl. scanned SSIDs), CSRF origin check on /save, NVS write-on-change

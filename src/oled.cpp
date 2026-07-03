@@ -38,37 +38,55 @@ void OledUI::sleep() {
   _state = State::OFF;
 }
 
-void OledUI::renderStatus() {
-  struct tm lt;
-  bool valid = timekeeping.localTime(lt);
+// Short "3m" / "2h" / "5d" age string for the NTP line.
+static void formatAge(time_t seconds, char *out, size_t n) {
+  if (seconds < 60) snprintf(out, n, "%lds", (long)seconds);
+  else if (seconds < 3600) snprintf(out, n, "%ldm", (long)(seconds / 60));
+  else if (seconds < 86400) snprintf(out, n, "%ldh", (long)(seconds / 3600));
+  else snprintf(out, n, "%ldd", (long)(seconds / 86400));
+}
 
+// Pure diagnostics — deliberately no clock here; the giant red one is
+// adjacent. Yellow strip: identity. Blue zone: five lines of health.
+void OledUI::renderStatus() {
   ssd.clearDisplay();
   ssd.setTextColor(SSD1306_WHITE);
-
+  ssd.setTextWrap(false);
   ssd.setTextSize(1);
-  ssd.setCursor(0, 0);
-  ssd.printf("Simple Clock - v%s", FIRMWARE_VERSION);
 
-  ssd.setTextSize(2);
+  ssd.setCursor(0, 4);
+  ssd.printf("Simple Clock v%s", FIRMWARE_VERSION);
+
   ssd.setCursor(0, 16);
-  if (valid) {
-    ssd.printf("%02d:%02d:%02d", lt.tm_hour, lt.tm_min, lt.tm_sec);
-  } else {
-    ssd.print("--:--:--");
-  }
-
-  ssd.setTextSize(1);
-  ssd.setCursor(0, 40);
   if (portal.connected()) {
-    ssd.printf("%s %ddBm", portal.ipString().c_str(), portal.rssi());
+    ssd.printf("%.13s %ddBm", settings.wifiSsid().c_str(), portal.rssi());
   } else if (portal.apMode()) {
     ssd.print("WiFi: setup mode");
   } else {
     ssd.print("WiFi: connecting...");
   }
-  ssd.setCursor(0, 52);
+
+  ssd.setCursor(0, 26);
+  ssd.printf("IP %s", portal.ipString().c_str());
+
+  ssd.setCursor(0, 36);
+  if (timekeeping.ntpSynced()) {
+    char age[8];
+    formatAge(time(nullptr) - timekeeping.lastSyncAt(), age, sizeof(age));
+    ssd.printf("NTP %s ago  %+lds", age, timekeeping.lastDrift());
+  } else {
+    ssd.print("NTP: not synced");
+  }
+
+  ssd.setCursor(0, 46);
   ssd.printf("Lux %.0f  bri %d/15%s", autoDim.lux(), autoDim.level(),
              autoDim.isManual() ? " M" : "");
+
+  ssd.setCursor(0, 56);
+  char up[8];
+  formatAge(esp_timer_get_time() / 1000000LL, up, sizeof(up));
+  ssd.printf("Up %s  %uk free", up, ESP.getFreeHeap() / 1024);
+
   ssd.display();
 }
 

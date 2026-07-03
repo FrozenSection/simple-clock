@@ -18,6 +18,7 @@ class Timekeeping {
   void startNtp(const char *server);
   bool ntpSynced() const { return _lastSyncAt != 0; }
   time_t lastSyncAt() const { return _lastSyncAt; }
+  long lastDrift() const { return _lastDrift; }  // RTC vs NTP at last sync, s
 
   // Set from a UTC epoch (serial command or validated NTP). Writes the RTC
   // and the system clock.
@@ -33,6 +34,7 @@ class Timekeeping {
   bool _rtcPresent = false;
   bool _timeValid = false;
   time_t _lastSyncAt = 0;
+  long _lastDrift = 0;
   volatile bool _pendingSync = false;
   volatile time_t _pendingEpoch = 0;
 };

@@ -74,6 +74,7 @@ void Timekeeping::loop() {
   if (_rtcPresent) {
     time_t rtcEpoch = (time_t)rtc.now().unixtime();
     long drift = (long)(epoch - rtcEpoch);
+    _lastDrift = drift;
     if (labs(drift) >= 2) {
       rtc.adjust(DateTime((uint32_t)epoch));
       Serial.printf("[time] NTP sync ok, RTC adjusted (drift %+lds)\n", drift);

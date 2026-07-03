@@ -4,6 +4,7 @@
 #include "buttons.h"
 #include "config.h"
 #include "dimming.h"
+#include "mqtt_ha.h"
 #include "oled.h"
 #include "seg_display.h"
 #include "settings.h"
@@ -137,6 +138,7 @@ void setup() {
   oled.begin();
   button.begin();
   portal.begin();
+  if (!portal.apMode()) mqttHA.begin();
 
   if (portal.apMode()) {
     oled.showApScreen(AP_SSID, AP_PASS, portal.ipString().c_str());
@@ -153,6 +155,7 @@ void loop() {
   autoDim.loop(now);
   portal.loop();
   timekeeping.loop();
+  mqttHA.loop();
 
   if (button.shortPressed() && !portal.apMode()) {
     Serial.printf("[btn] short press — OLED %s\n", oled.awake() ? "sleep" : "wake");
@@ -181,8 +184,12 @@ void loop() {
   static uint32_t lastTick = 0;
   if (now - lastTick >= DISPLAY_TICK_MS) {
     lastTick = now;
-    segDisplay.setBrightness(autoDim.level());
-    updateDisplay();
+    if (autoDim.displayOff()) {
+      segDisplay.blank();
+    } else {
+      segDisplay.setBrightness(autoDim.level());
+      updateDisplay();
+    }
   }
 
   handleSerial();

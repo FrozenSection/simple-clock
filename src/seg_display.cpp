@@ -47,6 +47,12 @@ void SegDisplay::showConfig() {
   seg.writeDisplay();
 }
 
+void SegDisplay::blank() {
+  if (!_present) return;
+  seg.clear();
+  seg.writeDisplay();
+}
+
 void SegDisplay::showDashes() {
   if (!_present) return;
   seg.clear();

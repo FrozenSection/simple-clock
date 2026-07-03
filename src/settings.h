@@ -18,12 +18,31 @@ class Settings {
   String ntpServer() const { return _ntpServer; }
   void setNtpServer(const String &server);
 
+  String mqttHost() const { return _mqttHost; }
+  uint16_t mqttPort() const { return _mqttPort; }
+  String mqttUser() const { return _mqttUser; }
+  String mqttPass() const { return _mqttPass; }
+  bool mqttConfigured() const { return _mqttHost.length() > 0; }
+  void setMqtt(const String &host, uint16_t port, const String &user,
+               const String &pass);
+
+  uint8_t minBrightness() const { return _minBrightness; }
+  void setMinBrightness(uint8_t v);
+  float nightBlankLux() const { return _nightBlankLux; }  // 0 = disabled
+  void setNightBlankLux(float v);
+
  private:
   Preferences _prefs;
   bool _use24h = false;
   String _wifiSsid;
   String _wifiPass;
   String _ntpServer;
+  String _mqttHost;
+  uint16_t _mqttPort = 1883;
+  String _mqttUser;
+  String _mqttPass;
+  uint8_t _minBrightness = 0;
+  float _nightBlankLux = 0;
 };
 
 extern Settings settings;

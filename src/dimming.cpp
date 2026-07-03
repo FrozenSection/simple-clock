@@ -3,6 +3,7 @@
 #include <Wire.h>
 
 #include "config.h"
+#include "settings.h"
 
 AutoDim autoDim;
 
@@ -58,6 +59,8 @@ bool AutoDim::begin() {
     return false;
   }
   _present = true;
+  _minLevel = settings.minBrightness();
+  _blankLux = settings.nightBlankLux();
   writeConfig();
   return true;
 }
@@ -88,6 +91,13 @@ void AutoDim::loop(uint32_t nowMs) {
 
   float lux = als * RES[_gainIdx];
   _smoothedLux = (_smoothedLux < 0) ? lux : _smoothedLux + EMA_ALPHA * (lux - _smoothedLux);
+
+  if (_blankLux > 0) {
+    if (_smoothedLux < _blankLux) _blanked = true;
+    else if (_smoothedLux > _blankLux * 1.2f + 0.5f) _blanked = false;
+  } else {
+    _blanked = false;
+  }
 
   float target = CURVE_GAIN * log10f(_smoothedLux + 1.0f);
   if (target > _level + DEADBAND && _level < 15) {

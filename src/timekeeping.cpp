@@ -40,9 +40,16 @@ bool Timekeeping::begin() {
 }
 
 void Timekeeping::startNtp(const char *server) {
+  _ntpServer = server;
   sntp_set_time_sync_notification_cb(sntpSyncCb);
   configTzTime(TZ_STRING, server);
   Serial.printf("[time] NTP started, server %s\n", server);
+}
+
+void Timekeeping::forceSync() {
+  if (_ntpServer.length() == 0) return;
+  Serial.println("[time] manual sync requested");
+  configTzTime(TZ_STRING, _ntpServer.c_str());  // re-init = immediate query
 }
 
 void Timekeeping::queueNtpResult(time_t epoch) {

@@ -32,6 +32,15 @@ button{margin-top:18px;padding:10px 22px}
 <label>NTP server</label>
 <input type="text" name="ntp" value="%NTP%">
 <label><input type="checkbox" name="h24" %H24%> 24-hour display</label>
+<h3>MQTT / Home Assistant (optional)</h3>
+<label>Broker host</label>
+<input type="text" name="mhost" value="%MHOST%" placeholder="homeassistant.local">
+<label>Broker port</label>
+<input type="text" name="mport" value="%MPORT%">
+<label>MQTT username</label>
+<input type="text" name="muser" value="%MUSER%">
+<label>MQTT password</label>
+<input type="password" name="mpass">
 <button>Save &amp; reboot</button>
 </form>
 <p><a href="/update">Firmware update</a></p>
@@ -98,6 +107,9 @@ void WifiPortal::handleRoot() {
   page.replace("%OPTS%", opts);
   page.replace("%NTP%", settings.ntpServer());
   page.replace("%H24%", settings.use24h() ? "checked" : "");
+  page.replace("%MHOST%", settings.mqttHost());
+  page.replace("%MPORT%", String(settings.mqttPort()));
+  page.replace("%MUSER%", settings.mqttUser());
   server.send(200, "text/html", page);
 }
 
@@ -111,6 +123,11 @@ void WifiPortal::handleSave() {
   settings.setWifi(ssid, server.arg("pass"));
   settings.setNtpServer(server.arg("ntp"));
   settings.setUse24h(server.hasArg("h24"));
+  // Blank MQTT password keeps the stored one so editing other fields is safe.
+  String mpass = server.arg("mpass");
+  if (mpass.length() == 0) mpass = settings.mqttPass();
+  settings.setMqtt(server.arg("mhost"), server.arg("mport").toInt(),
+                   server.arg("muser"), mpass);
   server.send(200, "text/html",
               "<html><body style=\"font-family:sans-serif\"><h2>Saved</h2>"
               "<p>Rebooting — the clock will join <b>" + ssid +

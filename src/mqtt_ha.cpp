@@ -1,0 +1,201 @@
+#include "mqtt_ha.h"
+
+#include <ArduinoHA.h>
+#include <WiFi.h>
+
+#include "config.h"
+#include "dimming.h"
+#include "settings.h"
+#include "timekeeping.h"
+
+MqttHA mqttHA;
+
+static WiFiClient net;
+static HADevice device;
+static HAMqtt mqtt(net, device, 16);
+
+// Controls
+static HANumber numBrightness("brightness");
+static HASwitch swAuto("auto_dim");
+static HASwitch sw24("format_24h");
+static HAButton btnSync("sync_now");
+static HANumber numMinBright("min_brightness");
+static HANumber numNightLux("night_blank_lux", HANumber::PrecisionP1);
+
+// Sensors
+static HASensorNumber sRssi("rssi", HASensorNumber::PrecisionP0);
+static HASensorNumber sLux("lux", HASensorNumber::PrecisionP1);
+static HASensorNumber sBright("brightness_now", HASensorNumber::PrecisionP0);
+static HASensorNumber sUptime("uptime", HASensorNumber::PrecisionP0);
+static HASensorNumber sDrift("rtc_drift", HASensorNumber::PrecisionP0);
+static HASensor sLastSync("last_sync");
+
+static void onBrightness(HANumeric value, HANumber *sender) {
+  if (!value.isSet()) return;
+  uint8_t v = value.toUInt8();
+  autoDim.setManual(v);
+  sender->setState(value);
+  swAuto.setState(false);
+  Serial.printf("[mqtt] brightness override %u\n", v);
+}
+
+static void onAuto(bool state, HASwitch *sender) {
+  if (state) {
+    autoDim.setAuto();
+  } else {
+    autoDim.setManual(autoDim.level());
+    numBrightness.setState((int32_t)autoDim.level());
+  }
+  sender->setState(state);
+  Serial.printf("[mqtt] auto dim %s\n", state ? "on" : "off");
+}
+
+static void on24h(bool state, HASwitch *sender) {
+  settings.setUse24h(state);
+  sender->setState(state);
+  Serial.printf("[mqtt] format %s\n", state ? "24h" : "12h");
+}
+
+static void onSyncNow(HAButton *) {
+  timekeeping.forceSync();
+}
+
+static void onMinBright(HANumeric value, HANumber *sender) {
+  if (!value.isSet()) return;
+  uint8_t v = value.toUInt8();
+  settings.setMinBrightness(v);
+  autoDim.setMinLevel(v);
+  sender->setState(value);
+  Serial.printf("[mqtt] min brightness %u\n", v);
+}
+
+static void onNightLux(HANumeric value, HANumber *sender) {
+  if (!value.isSet()) return;
+  float v = value.toFloat();
+  settings.setNightBlankLux(v);
+  autoDim.setBlankLux(v);
+  sender->setState(value);
+  Serial.printf("[mqtt] night blank below %.1f lux\n", v);
+}
+
+static void onConnected() {
+  Serial.println("[mqtt] connected to broker");
+  // Reflect current device state into HA once per connection.
+  numBrightness.setState((int32_t)autoDim.level(), true);
+  swAuto.setState(!autoDim.isManual(), true);
+  sw24.setState(settings.use24h(), true);
+  numMinBright.setState((int32_t)settings.minBrightness(), true);
+  numNightLux.setState(settings.nightBlankLux(), true);
+}
+
+void MqttHA::begin() {
+  if (!settings.mqttConfigured()) {
+    Serial.println("[mqtt] no broker configured — MQTT off");
+    return;
+  }
+  _enabled = true;
+
+  static byte mac[6];
+  WiFi.macAddress(mac);
+  device.setUniqueId(mac, sizeof(mac));
+  device.setName("Simple Clock");
+  device.setModel("Under-TV Clock");
+  device.setManufacturer("Scott");
+  device.setSoftwareVersion(FIRMWARE_VERSION);
+  device.enableSharedAvailability();
+  device.enableLastWill();
+
+  numBrightness.setName("Brightness override");
+  numBrightness.setIcon("mdi:brightness-6");
+  numBrightness.setMin(0);
+  numBrightness.setMax(15);
+  numBrightness.setStep(1);
+  numBrightness.onCommand(onBrightness);
+
+  swAuto.setName("Auto brightness");
+  swAuto.setIcon("mdi:brightness-auto");
+  swAuto.onCommand(onAuto);
+
+  sw24.setName("24-hour format");
+  sw24.setIcon("mdi:hours-24");
+  sw24.onCommand(on24h);
+
+  btnSync.setName("Sync time now");
+  btnSync.setIcon("mdi:clock-check");
+  btnSync.onCommand(onSyncNow);
+
+  numMinBright.setName("Min brightness");
+  numMinBright.setIcon("mdi:brightness-4");
+  numMinBright.setMin(0);
+  numMinBright.setMax(15);
+  numMinBright.setStep(1);
+  numMinBright.onCommand(onMinBright);
+
+  numNightLux.setName("Night blank below lux");
+  numNightLux.setIcon("mdi:weather-night");
+  numNightLux.setMin(0);
+  numNightLux.setMax(50);
+  numNightLux.setStep(0.5);
+  numNightLux.onCommand(onNightLux);
+
+  sRssi.setName("WiFi signal");
+  sRssi.setDeviceClass("signal_strength");
+  sRssi.setUnitOfMeasurement("dBm");
+
+  sLux.setName("Ambient light");
+  sLux.setDeviceClass("illuminance");
+  sLux.setUnitOfMeasurement("lx");
+
+  sBright.setName("Current brightness");
+  sBright.setIcon("mdi:brightness-5");
+
+  sUptime.setName("Uptime");
+  sUptime.setDeviceClass("duration");
+  sUptime.setUnitOfMeasurement("s");
+
+  sDrift.setName("RTC drift at last sync");
+  sDrift.setIcon("mdi:clock-fast");
+  sDrift.setUnitOfMeasurement("s");
+
+  sLastSync.setName("Last NTP sync");
+  sLastSync.setDeviceClass("timestamp");
+
+  mqtt.onConnected(onConnected);
+  mqtt.begin(settings.mqttHost().c_str(), settings.mqttPort(),
+             settings.mqttUser().c_str(), settings.mqttPass().c_str());
+  Serial.printf("[mqtt] configured for %s:%u\n", settings.mqttHost().c_str(),
+                settings.mqttPort());
+}
+
+bool MqttHA::connected() const {
+  return _enabled && mqtt.isConnected();
+}
+
+void MqttHA::publishSensors() {
+  sRssi.setValue((int32_t)WiFi.RSSI());
+  sLux.setValue(autoDim.lux());
+  sBright.setValue((int32_t)(autoDim.displayOff() ? 0 : autoDim.level()));
+  sUptime.setValue((int32_t)(esp_timer_get_time() / 1000000LL));
+
+  if (timekeeping.ntpSynced() && timekeeping.lastSyncAt() != _publishedSyncAt) {
+    _publishedSyncAt = timekeeping.lastSyncAt();
+    struct tm utc;
+    gmtime_r(&_publishedSyncAt, &utc);
+    char iso[24];
+    strftime(iso, sizeof(iso), "%FT%TZ", &utc);
+    sLastSync.setValue(iso);
+    sDrift.setValue((int32_t)timekeeping.lastDrift());
+  }
+}
+
+void MqttHA::loop() {
+  if (!_enabled) return;
+  mqtt.loop();
+  if (!mqtt.isConnected()) return;
+
+  uint32_t now = millis();
+  if (now - _lastPublish >= PUBLISH_MS) {
+    _lastPublish = now;
+    publishSensors();
+  }
+}

@@ -116,9 +116,15 @@ MQTT discovery, entities auto-created on the HA side:
   option to point at a different host — useful once the Stratum-1 NTP server
   project is running), a manual "sync now" trigger, and a last-synced-time
   sensor.
-- **Diagnostics:** WiFi signal strength (RSSI), uptime, last sync status, and
-  current ambient lux reading. Tagged as diagnostic-category entities in HA so
-  they don't clutter the main dashboard.
+- **Diagnostics:** WiFi signal strength (RSSI), uptime, last sync timestamp,
+  RTC drift at last sync, ambient lux, and current brightness. (Deviation
+  from plan: ArduinoHA doesn't support HA's diagnostic entity category, so
+  they arrive as regular sensors — hide them from dashboards on the HA side.)
+- **Implementation:** ArduinoHA (home-assistant-integration) — streams
+  discovery JSON, so no PubSubClient buffer-size trap. Broker host/port/user/
+  pass configured on the portal settings page; MQTT fully disabled when no
+  host is set. Availability via shared LWT. Night-blank has a +20% unblank
+  band so borderline light can't strobe the display.
 
 ## Enclosure
 
@@ -149,6 +155,11 @@ MQTT discovery, entities auto-created on the HA side:
 
 ## Changelog
 
+- **v0.7 (2026-07-03):** MQTT/HA discovery implemented (fw v0.3.0, delivered
+  via OTA). Controls: brightness override, auto/manual, 24-h format, sync-now,
+  min-brightness, night-blank lux. Sensors: RSSI, lux, brightness, uptime,
+  last sync, RTC drift. Night-blank display-off implemented in the dimming
+  engine. OTA (v0.2.5) + mDNS simpleclock.local + scripts/ota.sh live.
 - **v0.6 (2026-07-03):** QR setup dropped after hardware test — the Hosyond
   OLED turned out to be the dual-color (yellow/blue) variant whose physical
   zone gap breaks a spanning QR. Setup screen is now text-only, zone-aware.

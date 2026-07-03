@@ -11,6 +11,34 @@ void Settings::begin() {
   _wifiSsid = _prefs.isKey("wssid") ? _prefs.getString("wssid") : "";
   _wifiPass = _prefs.isKey("wpass") ? _prefs.getString("wpass") : "";
   _ntpServer = _prefs.isKey("ntp") ? _prefs.getString("ntp") : DEFAULT_NTP_SERVER;
+  _mqttHost = _prefs.isKey("mhost") ? _prefs.getString("mhost") : "";
+  _mqttPort = _prefs.getUShort("mport", 1883);
+  _mqttUser = _prefs.isKey("muser") ? _prefs.getString("muser") : "";
+  _mqttPass = _prefs.isKey("mpass") ? _prefs.getString("mpass") : "";
+  _minBrightness = _prefs.getUChar("minbri", 0);
+  _nightBlankLux = _prefs.getFloat("nightlux", 0);
+}
+
+void Settings::setMqtt(const String &host, uint16_t port, const String &user,
+                       const String &pass) {
+  _mqttHost = host;
+  _mqttPort = port ? port : 1883;
+  _mqttUser = user;
+  _mqttPass = pass;
+  _prefs.putString("mhost", _mqttHost);
+  _prefs.putUShort("mport", _mqttPort);
+  _prefs.putString("muser", _mqttUser);
+  _prefs.putString("mpass", _mqttPass);
+}
+
+void Settings::setMinBrightness(uint8_t v) {
+  _minBrightness = min(v, (uint8_t)15);
+  _prefs.putUChar("minbri", _minBrightness);
+}
+
+void Settings::setNightBlankLux(float v) {
+  _nightBlankLux = max(v, 0.0f);
+  _prefs.putFloat("nightlux", _nightBlankLux);
 }
 
 void Settings::setUse24h(bool v) {

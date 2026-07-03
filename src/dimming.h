@@ -17,9 +17,18 @@ class AutoDim {
   bool present() const { return _present; }
   void loop(uint32_t nowMs);
 
-  uint8_t level() const { return _manual ? _manualLevel : _level; }
+  uint8_t level() const {
+    return _manual ? _manualLevel : max(_level, _minLevel);
+  }
   float lux() const { return _smoothedLux; }
   uint32_t readErrors() const { return _readErrors; }
+
+  // Night-blank: below the lux threshold (auto mode only) the 7-seg goes
+  // fully dark. Threshold 0 disables. Unblank has a +20% band so a
+  // borderline room can't strobe the display.
+  bool displayOff() const { return !_manual && _blanked; }
+  void setMinLevel(uint8_t v) { _minLevel = min(v, (uint8_t)15); }
+  void setBlankLux(float v) { _blankLux = max(v, 0.0f); }
 
   void setManual(uint8_t level);  // serial 'b' command / MQTT override later
   void setAuto();
@@ -35,6 +44,9 @@ class AutoDim {
   uint8_t _level = 8;
   uint8_t _gainIdx = 0;  // index into gain ladder, lowest sensitivity first
   uint8_t _settleTicks = 0;
+  uint8_t _minLevel = 0;
+  float _blankLux = 0;
+  bool _blanked = false;
   float _smoothedLux = -1;
   uint32_t _lastRead = 0;
   uint32_t _readErrors = 0;

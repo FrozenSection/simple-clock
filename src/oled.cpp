@@ -4,6 +4,7 @@
 
 #include "config.h"
 #include "dimming.h"
+#include "mqtt_ha.h"
 #include "settings.h"
 #include "timekeeping.h"
 #include "wifi_portal.h"
@@ -66,10 +67,17 @@ void OledUI::renderStatus() {
     ssd.print("WiFi: connecting...");
   }
 
-  ssd.setCursor(0, 26);
+  ssd.setCursor(0, 24);
   ssd.printf("IP %s", portal.ipString().c_str());
 
-  ssd.setCursor(0, 36);
+  ssd.setCursor(0, 32);
+  if (!mqttHA.enabled()) {
+    ssd.print("MQTT: off");
+  } else {
+    ssd.printf("MQTT: %s", mqttHA.connected() ? "connected" : "connecting");
+  }
+
+  ssd.setCursor(0, 40);
   if (timekeeping.ntpSynced()) {
     char age[8];
     formatAge(time(nullptr) - timekeeping.lastSyncAt(), age, sizeof(age));
@@ -78,9 +86,13 @@ void OledUI::renderStatus() {
     ssd.print("NTP: not synced");
   }
 
-  ssd.setCursor(0, 46);
-  ssd.printf("Lux %.0f  bri %d/15%s", autoDim.lux(), autoDim.level(),
-             autoDim.isManual() ? " M" : "");
+  ssd.setCursor(0, 48);
+  if (autoDim.displayOff()) {
+    ssd.printf("Lux %.0f  night blank", autoDim.lux());
+  } else {
+    ssd.printf("Lux %.0f  bri %d/15%s", autoDim.lux(), autoDim.level(),
+               autoDim.isManual() ? " M" : "");
+  }
 
   ssd.setCursor(0, 56);
   char up[8];

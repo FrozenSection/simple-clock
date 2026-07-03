@@ -139,7 +139,7 @@ void MqttHA::begin() {
   numNightLux.setName("Night blank below lux");
   numNightLux.setIcon("mdi:weather-night");
   numNightLux.setMin(0);
-  numNightLux.setMax(50);
+  numNightLux.setMax(100);
   numNightLux.setStep(0.5);
   numNightLux.onCommand(onNightLux);
 

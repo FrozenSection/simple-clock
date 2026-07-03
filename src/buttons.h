@@ -15,7 +15,9 @@ class Button {
 
   bool shortPressed();  // true once per short press
   bool longPressed();   // true once per long press
-  bool heldMs(uint32_t &ms) const;  // true while held, ms = hold duration
+  // True while held; ms = hold duration. Takes the caller's timestamp so all
+  // button math shares one clock source.
+  bool heldMs(uint32_t nowMs, uint32_t &ms) const;
 
  private:
   uint8_t _pin;

@@ -22,8 +22,13 @@ void Settings::begin() {
 
 void Settings::setMqtt(const String &host, uint16_t port, const String &user,
                        const String &pass) {
+  uint16_t p = port ? port : 1883;
+  if (host == _mqttHost && p == _mqttPort && user == _mqttUser &&
+      pass == _mqttPass) {
+    return;
+  }
   _mqttHost = host;
-  _mqttPort = port ? port : 1883;
+  _mqttPort = p;
   _mqttUser = user;
   _mqttPass = pass;
   _prefs.putString("mhost", _mqttHost);
@@ -33,21 +38,29 @@ void Settings::setMqtt(const String &host, uint16_t port, const String &user,
 }
 
 void Settings::setMinBrightness(uint8_t v) {
-  _minBrightness = min(v, (uint8_t)15);
+  v = min(v, (uint8_t)15);
+  if (v == _minBrightness) return;
+  _minBrightness = v;
   _prefs.putUChar("minbri", _minBrightness);
 }
 
 void Settings::setNightBlankLux(float v) {
-  _nightBlankLux = max(v, 0.0f);
+  v = max(v, 0.0f);
+  if (v == _nightBlankLux) return;
+  _nightBlankLux = v;
   _prefs.putFloat("nightlux", _nightBlankLux);
 }
 
+// All setters skip the NVS write when nothing changed — HA automations can
+// hammer the MQTT-exposed settings, and flash cycles are finite.
 void Settings::setUse24h(bool v) {
+  if (v == _use24h) return;
   _use24h = v;
   _prefs.putBool("use24h", v);
 }
 
 void Settings::setWifi(const String &ssid, const String &pass) {
+  if (ssid == _wifiSsid && pass == _wifiPass) return;
   _wifiSsid = ssid;
   _wifiPass = pass;
   _prefs.putString("wssid", ssid);
@@ -62,6 +75,8 @@ void Settings::clearWifi() {
 }
 
 void Settings::setNtpServer(const String &server) {
-  _ntpServer = server.length() ? server : DEFAULT_NTP_SERVER;
+  String v = server.length() ? server : DEFAULT_NTP_SERVER;
+  if (v == _ntpServer) return;
+  _ntpServer = v;
   _prefs.putString("ntp", _ntpServer);
 }

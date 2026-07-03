@@ -39,8 +39,10 @@ void OledUI::sleep() {
   _state = State::OFF;
 }
 
-// Short "3m" / "2h" / "5d" age string for the NTP line.
+// Short "3m" / "2h" / "5d" age string for the NTP line. Clamped at zero —
+// a clock rollback (NTP reject-restore) can briefly make ages negative.
 static void formatAge(time_t seconds, char *out, size_t n) {
+  if (seconds < 0) seconds = 0;
   if (seconds < 60) snprintf(out, n, "%lds", (long)seconds);
   else if (seconds < 3600) snprintf(out, n, "%ldm", (long)(seconds / 60));
   else if (seconds < 86400) snprintf(out, n, "%ldh", (long)(seconds / 3600));
@@ -68,7 +70,11 @@ void OledUI::renderStatus() {
   }
 
   ssd.setCursor(0, 24);
-  ssd.printf("IP %s", portal.ipString().c_str());
+  if (portal.connected() || portal.apMode()) {
+    ssd.printf("IP %s", portal.ipString().c_str());
+  } else {
+    ssd.print("IP --");
+  }
 
   ssd.setCursor(0, 32);
   if (!mqttHA.enabled()) {

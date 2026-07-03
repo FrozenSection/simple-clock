@@ -38,8 +38,8 @@ bool Button::longPressed() {
   return e;
 }
 
-bool Button::heldMs(uint32_t &ms) const {
+bool Button::heldMs(uint32_t nowMs, uint32_t &ms) const {
   if (!_stable) return false;
-  ms = millis() - _pressedAt;
+  ms = nowMs - _pressedAt;
   return true;
 }

@@ -155,6 +155,12 @@ MQTT discovery, entities auto-created on the HA side:
 
 ## Changelog
 
+- **v0.8 (2026-07-03):** Post-completion audit + hardening pass (fw v0.3.7,
+  OTA-delivered, fixes verified live): HTML-escaping of all portal echoes
+  (incl. scanned SSIDs), CSRF origin check on /save, NVS write-on-change
+  guards for the MQTT-exposed settings, mDNS re-announce on WiFi reconnect,
+  night-blank knob ceiling raised to 100 lx, docs/naming cleanup
+  (factoryReset → wifiReset; boot banner now "Simple Clock").
 - **v0.7 (2026-07-03):** MQTT/HA discovery implemented (fw v0.3.0, delivered
   via OTA). Controls: brightness override, auto/manual, 24-h format, sync-now,
   min-brightness, night-blank lux. Sensors: RSSI, lux, brightness, uptime,

@@ -10,8 +10,18 @@ firmware decisions, HA entity plan, open items).
 
 ## Status
 
-Firmware v0.1.4 — clock core running on breadboard hardware: 7-seg time
-display from RTC (UTC + POSIX TZ), VEML7700 auto-dim, 12/24 h button toggle
-persisted to NVS. Bench serial commands: `T<epoch>` set time, `b<0-15>`/`a`
-manual/auto brightness, `s` status, `p` I2C probe. Next: WiFi captive portal,
-NTP, OLED setup screen, MQTT/HA, OTA.
+Firmware v0.3.x — feature-complete and field-verified on final hardware:
+
+- 7-seg local time from DS3231 (UTC + POSIX TZ), NTP resync with a sanity
+  window guarding the RTC, VEML7700 auto-dim with night-blank
+- Captive-portal WiFi setup (AP `SimpleClk`, portal at 192.168.4.1) with
+  MQTT/NTP/format settings; button long-press = WiFi reset
+- OLED diagnostics page (button short-press): WiFi/IP/MQTT/NTP/lux/uptime
+- Home Assistant via MQTT discovery: brightness override, auto/manual, 24-h
+  switch, sync-now, min-brightness + night-blank knobs, diagnostic sensors
+- OTA at `/update` (basic auth); `scripts/ota.sh` builds + flashes over the
+  air at `simpleclock.local`
+
+Bench serial commands (115200): `T<epoch>` `f` `b<0-15>` `a` `s` `p` `n`.
+
+Remaining work: enclosure design (SolidWorks), night-dim tuning in situ.

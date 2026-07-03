@@ -46,6 +46,44 @@ button{margin-top:18px;padding:10px 22px}
 <p><a href="/update">Firmware update</a></p>
 </body></html>)HTML";
 
+// Everything echoed into the page — SSIDs (including neighbors' from the
+// scan), stored hosts/usernames — gets escaped. An SSID is attacker-supplied
+// input as far as this HTML is concerned.
+static String htmlEscape(const String &in) {
+  String out;
+  out.reserve(in.length());
+  for (size_t i = 0; i < in.length(); i++) {
+    char c = in[i];
+    switch (c) {
+      case '&': out += "&amp;"; break;
+      case '<': out += "&lt;"; break;
+      case '>': out += "&gt;"; break;
+      case '"': out += "&quot;"; break;
+      case '\'': out += "&#39;"; break;
+      default: out += c;
+    }
+  }
+  return out;
+}
+
+// CSRF guard for /save: browsers attach an Origin header to cross-site
+// POSTs, and cached basic-auth credentials would otherwise ride along with
+// a forged request. Requests without Origin (curl, scripts) pass.
+static bool originOk() {
+  String origin = server.header("Origin");
+  if (origin.length() == 0) return true;
+  int p = origin.indexOf("://");
+  String host = (p >= 0) ? origin.substring(p + 3) : origin;
+  int cut = host.indexOf(':');
+  if (cut >= 0) host = host.substring(0, cut);
+  cut = host.indexOf('/');
+  if (cut >= 0) host = host.substring(0, cut);
+  host.toLowerCase();
+  return host == "simpleclock.local" || host == "simpleclock" ||
+         host == WiFi.localIP().toString() ||
+         host == WiFi.softAPIP().toString();
+}
+
 void WifiPortal::begin() {
   WiFi.setHostname("simpleclock");
   if (!settings.wifiConfigured()) {
@@ -71,6 +109,8 @@ void WifiPortal::startAP() {
 }
 
 void WifiPortal::setupRoutes() {
+  static const char *headers[] = {"Origin"};
+  server.collectHeaders(headers, 1);
   server.on("/", HTTP_GET, [this] { handleRoot(); });
   server.on("/save", HTTP_POST, [this] { handleSave(); });
   // Captive-portal probes from phones/laptops — redirect them to the form.
@@ -97,24 +137,28 @@ void WifiPortal::handleRoot() {
   if (_apMode) {
     int n = WiFi.scanNetworks();
     for (int i = 0; i < n && i < 20; i++) {
-      opts += "<option value=\"" + WiFi.SSID(i) + "\">";
+      opts += "<option value=\"" + htmlEscape(WiFi.SSID(i)) + "\">";
     }
     WiFi.scanDelete();
   }
 
   String page = FPSTR(PAGE_TEMPLATE);
-  page.replace("%SSID%", settings.wifiSsid());
+  page.replace("%SSID%", htmlEscape(settings.wifiSsid()));
   page.replace("%OPTS%", opts);
-  page.replace("%NTP%", settings.ntpServer());
+  page.replace("%NTP%", htmlEscape(settings.ntpServer()));
   page.replace("%H24%", settings.use24h() ? "checked" : "");
-  page.replace("%MHOST%", settings.mqttHost());
+  page.replace("%MHOST%", htmlEscape(settings.mqttHost()));
   page.replace("%MPORT%", String(settings.mqttPort()));
-  page.replace("%MUSER%", settings.mqttUser());
+  page.replace("%MUSER%", htmlEscape(settings.mqttUser()));
   server.send(200, "text/html; charset=utf-8", page);
 }
 
 void WifiPortal::handleSave() {
   if (!checkAuth()) return;
+  if (!originOk()) {
+    server.send(403, "text/plain", "cross-origin request rejected");
+    return;
+  }
   String ssid = server.arg("ssid");
   if (ssid.length() == 0) {
     server.send(400, "text/plain", "SSID required");
@@ -136,7 +180,7 @@ void WifiPortal::handleSave() {
                    server.arg("muser"), mpass);
   server.send(200, "text/html; charset=utf-8",
               "<html><body style=\"font-family:sans-serif\"><h2>Saved</h2>"
-              "<p>Rebooting — the clock will join <b>" + ssid +
+              "<p>Rebooting — the clock will join <b>" + htmlEscape(ssid) +
               "</b>.</p></body></html>");
   Serial.printf("[wifi] settings saved (ssid %s), rebooting\n", ssid.c_str());
   delay(800);
@@ -165,9 +209,10 @@ void WifiPortal::loop() {
     _connected = true;
     Serial.printf("[wifi] connected, IP %s, RSSI %d dBm\n",
                   WiFi.localIP().toString().c_str(), WiFi.RSSI());
-    static bool mdnsStarted = false;
-    if (!mdnsStarted && MDNS.begin("simpleclock")) {
-      mdnsStarted = true;
+    // Re-announce on every (re)connect — mDNS can go silent after a WiFi
+    // drop on this core, which would strand simpleclock.local until reboot.
+    MDNS.end();
+    if (MDNS.begin("simpleclock")) {
       MDNS.addService("http", "tcp", 80);
       Serial.println("[wifi] mDNS up: http://simpleclock.local");
     }
@@ -193,8 +238,10 @@ String WifiPortal::ipString() const {
 
 int WifiPortal::rssi() const { return _connected ? WiFi.RSSI() : 0; }
 
-void WifiPortal::factoryReset() {
-  Serial.println("[wifi] factory reset — clearing WiFi settings");
+// Deliberately narrow: clears ONLY WiFi credentials. MQTT, NTP, and display
+// settings survive so re-running setup doesn't lose them.
+void WifiPortal::wifiReset() {
+  Serial.println("[wifi] reset — clearing WiFi settings");
   settings.clearWifi();
   delay(100);
   ESP.restart();

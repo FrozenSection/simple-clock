@@ -16,7 +16,7 @@ class WifiPortal {
   String ipString() const;
   int rssi() const;
 
-  void factoryReset();  // clear creds + reboot into AP mode
+  void wifiReset();  // clear WiFi creds only + reboot into AP mode
 
  private:
   void startAP();

@@ -26,12 +26,15 @@ static void scanI2C() {
 static void probeI2C();
 static void updateDisplay();
 
-// Bench-test serial commands until WiFi/NTP/MQTT exist:
+// Bench/diagnostic serial commands (USB only; the deployed clock is driven
+// by the portal and HA):
 //   T<epoch>  set time from UTC epoch seconds (e.g. T1751500000)
-//   f         toggle 12/24 h format (no button for this — settings/HA later)
+//   f         toggle 12/24 h format
 //   b<0-15>   manual brightness override
 //   a         back to auto brightness
 //   s         status
+//   p         raw I2C probe
+//   n         network probe (DNS + MQTT broker TCP)
 static void handleSerial() {
   if (!Serial.available()) return;
   String line = Serial.readStringUntil('\n');
@@ -86,7 +89,7 @@ static void handleSerial() {
       probe.stop();
     }
   } else {
-    Serial.println("[cmd] T<epoch> | f | b<0-15> | a | s | p");
+    Serial.println("[cmd] T<epoch> | f | b<0-15> | a | s | p | n");
   }
 }
 
@@ -131,8 +134,9 @@ static void updateDisplay() {
 
 void setup() {
   Serial.begin(115200);
+  Serial.setTimeout(50);  // a partial serial line must not stall the loop
   delay(200);
-  Serial.printf("\n[boot] Under-TV Clock fw %s\n", FIRMWARE_VERSION);
+  Serial.printf("\n[boot] Simple Clock fw %s\n", FIRMWARE_VERSION);
 
 #ifdef PIN_I2C_POWER
   // Feather V2: STEMMA QT power rail is switched — must be on before any
@@ -159,7 +163,7 @@ void setup() {
   }
 
   updateDisplay();
-  Serial.println("[boot] ready — commands: T<epoch> | f | b<0-15> | a | s | p");
+  Serial.println("[boot] ready — commands: T<epoch> | f | b<0-15> | a | s | p | n");
 }
 
 void loop() {
@@ -181,14 +185,14 @@ void loop() {
   }
   static bool resetFired = false;
   uint32_t held;
-  bool heldNow = button.heldMs(held);
+  bool heldNow = button.heldMs(now, held);
   if (!heldNow) resetFired = false;
   if (button.longPressed() && !portal.apMode()) {
     resetFired = true;
     Serial.println("[btn] long press — WiFi reset");
     oled.showResetFired();
-    delay(1500);            // let the message land before the reboot
-    portal.factoryReset();  // clears creds + restarts into AP mode
+    delay(1500);         // let the message land before the reboot
+    portal.wifiReset();  // clears WiFi creds only + restarts into AP mode
   }
   if (heldNow && !resetFired && held >= BUTTON_WARN_MS && !portal.apMode()) {
     oled.showResetWarning(held);

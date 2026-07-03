@@ -1,0 +1,43 @@
+#pragma once
+
+#include <Arduino.h>
+
+// VEML7700-driven auto-dim with a log curve and a deadband so borderline
+// light levels can't make the display flicker between steps. Curve constants
+// become MQTT-tunable later.
+//
+// Talks to the sensor with raw register reads — one short I2C transaction per
+// tick — instead of Adafruit's autoLux(), which blocks the loop for up to
+// seconds walking its gain ladder and produced flaky repeated-start bursts on
+// this bus. Gain is adjusted one step per tick; integration time is fixed at
+// 100 ms (0.03 lux resolution at max gain, ~30k lux ceiling at min).
+class AutoDim {
+ public:
+  bool begin();
+  bool present() const { return _present; }
+  void loop(uint32_t nowMs);
+
+  uint8_t level() const { return _manual ? _manualLevel : _level; }
+  float lux() const { return _smoothedLux; }
+  uint32_t readErrors() const { return _readErrors; }
+
+  void setManual(uint8_t level);  // serial 'b' command / MQTT override later
+  void setAuto();
+  bool isManual() const { return _manual; }
+
+ private:
+  void writeConfig();
+  bool readALS(uint16_t &als);
+
+  bool _present = false;
+  bool _manual = false;
+  uint8_t _manualLevel = 15;
+  uint8_t _level = 8;
+  uint8_t _gainIdx = 0;  // index into gain ladder, lowest sensitivity first
+  uint8_t _settleTicks = 0;
+  float _smoothedLux = -1;
+  uint32_t _lastRead = 0;
+  uint32_t _readErrors = 0;
+};
+
+extern AutoDim autoDim;

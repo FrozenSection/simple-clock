@@ -2,10 +2,11 @@
 
 #include <Arduino.h>
 
-#define FIRMWARE_VERSION "0.4.0"
+#define FIRMWARE_VERSION "0.4.1"
 
-// POSIX TZ string — DST rule changes are a one-string edit here.
-#define TZ_STRING "EST5EDT,M3.2.0,M11.1.0"
+// Default POSIX TZ (US Eastern). The active zone is a portal setting stored
+// in NVS — this is only the out-of-the-box value.
+#define DEFAULT_TZ "EST5EDT,M3.2.0,M11.1.0"
 
 // Setup AP. Short creds keep the WiFi QR small; 9 chars fits the OLED's
 // text column next to the QR code.

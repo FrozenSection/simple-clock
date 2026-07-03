@@ -18,6 +18,9 @@ class Settings {
   String ntpServer() const { return _ntpServer; }
   void setNtpServer(const String &server);
 
+  String tz() const { return _tz; }  // POSIX TZ string
+  void setTz(const String &tz);
+
   String mqttHost() const { return _mqttHost; }
   uint16_t mqttPort() const { return _mqttPort; }
   String mqttUser() const { return _mqttUser; }
@@ -37,6 +40,7 @@ class Settings {
   String _wifiSsid;
   String _wifiPass;
   String _ntpServer;
+  String _tz;
   String _mqttHost;
   uint16_t _mqttPort = 1883;
   String _mqttUser;

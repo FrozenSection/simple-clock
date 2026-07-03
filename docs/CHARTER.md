@@ -47,8 +47,10 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
 - **Framework:** PlatformIO + Arduino core (same toolchain as
   office-co2-monitor). Captive-portal patterns reusable from AirBox.
 - **Time storage:** DS3231 always stores UTC. Local time/DST computed at display
-  time via POSIX TZ string (`EST5EDT,M3.2.0,M11.1.0`) — no custom transition-date
-  logic, survives DST rule changes as a one-string edit.
+  time via POSIX TZ string — no custom transition-date logic. The zone is a
+  portal setting (dropdown of US zones + a custom-POSIX field for anything
+  else), stored in NVS, defaulting to US Eastern — so a move or a gifted clock
+  never needs a recompile.
 - **Time source:** NTP resyncs the RTC periodically; RTC covers boot-before-WiFi
   and any outages. NTP results are sanity-checked before they may touch the
   DS3231 (must fall in a mid-2026–2046 window — a corrupted packet, e.g. 1970,
@@ -161,6 +163,9 @@ MQTT discovery, entities auto-created on the HA side:
 
 ## Changelog
 
+- **v0.11 (2026-07-03):** fw v0.4.1: timezone is now a portal setting (US
+  zone dropdown + custom POSIX field, NVS-stored, default Eastern) — the last
+  compile-time-only setting eliminated; clock is now fully move/gift-ready.
 - **v0.10 (2026-07-03):** fw v0.4.0 (pending flash — clock is off power for
   enclosure work): timezone sensor in HA + zone abbreviation on the OLED NTP
   line (visible DST confirmation), RTC-battery binary sensor from the DS3231

@@ -15,12 +15,28 @@ WifiPortal portal;
 static WebServer server(80);
 static DNSServer dns;
 
+// Common zones for the portal dropdown; anything else goes in the custom
+// POSIX field. DST rules ride along in the string itself.
+struct TzOption {
+  const char *name;
+  const char *posix;
+};
+static const TzOption TZ_OPTIONS[] = {
+    {"US Eastern", "EST5EDT,M3.2.0,M11.1.0"},
+    {"US Central", "CST6CDT,M3.2.0,M11.1.0"},
+    {"US Mountain", "MST7MDT,M3.2.0,M11.1.0"},
+    {"Arizona (no DST)", "MST7"},
+    {"US Pacific", "PST8PDT,M3.2.0,M11.1.0"},
+    {"Alaska", "AKST9AKDT,M3.2.0,M11.1.0"},
+    {"Hawaii (no DST)", "HST10"},
+};
+
 static const char PAGE_TEMPLATE[] PROGMEM = R"HTML(<!DOCTYPE html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Simple Clock</title><style>
 body{font-family:sans-serif;max-width:420px;margin:24px auto;padding:0 12px}
 label{display:block;margin:14px 0 4px}
-input[type=text],input[type=password]{width:100%;padding:8px;box-sizing:border-box}
+input[type=text],input[type=password],select{width:100%;padding:8px;box-sizing:border-box}
 button{margin-top:18px;padding:10px 22px}
 </style></head><body><h2>Simple Clock setup</h2>
 <form method="POST" action="/save">
@@ -31,6 +47,10 @@ button{margin-top:18px;padding:10px 22px}
 <input type="password" name="pass" placeholder="(unchanged if blank)">
 <label>NTP server</label>
 <input type="text" name="ntp" value="%NTP%">
+<label>Timezone</label>
+<select name="tz">%TZOPTS%</select>
+<label>Custom POSIX TZ (advanced — overrides the selection if filled)</label>
+<input type="text" name="tzc" value="%TZC%" placeholder="EST5EDT,M3.2.0,M11.1.0">
 <label><input type="checkbox" name="h24" %H24%> 24-hour display</label>
 <h3>MQTT / Home Assistant (optional)</h3>
 <label>Broker host</label>
@@ -142,10 +162,21 @@ void WifiPortal::handleRoot() {
     WiFi.scanDelete();
   }
 
+  String tzOpts;
+  bool tzMatched = false;
+  for (auto &z : TZ_OPTIONS) {
+    bool sel = settings.tz() == z.posix;
+    tzMatched |= sel;
+    tzOpts += String("<option value=\"") + z.posix + "\"" +
+              (sel ? " selected" : "") + ">" + z.name + "</option>";
+  }
+
   String page = FPSTR(PAGE_TEMPLATE);
   page.replace("%SSID%", htmlEscape(settings.wifiSsid()));
   page.replace("%OPTS%", opts);
   page.replace("%NTP%", htmlEscape(settings.ntpServer()));
+  page.replace("%TZOPTS%", tzOpts);
+  page.replace("%TZC%", tzMatched ? "" : htmlEscape(settings.tz()));
   page.replace("%H24%", settings.use24h() ? "checked" : "");
   page.replace("%MHOST%", htmlEscape(settings.mqttHost()));
   page.replace("%MPORT%", String(settings.mqttPort()));
@@ -172,6 +203,9 @@ void WifiPortal::handleSave() {
   }
   settings.setWifi(ssid, wpass);
   settings.setNtpServer(server.arg("ntp"));
+  String tz = server.arg("tzc");
+  if (tz.length() == 0) tz = server.arg("tz");
+  settings.setTz(tz);
   settings.setUse24h(server.hasArg("h24"));
   // Blank MQTT password keeps the stored one so editing other fields is safe.
   String mpass = server.arg("mpass");

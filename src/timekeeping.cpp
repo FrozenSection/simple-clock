@@ -5,6 +5,7 @@
 #include <sys/time.h>
 
 #include "config.h"
+#include "settings.h"
 
 Timekeeping timekeeping;
 
@@ -15,7 +16,9 @@ static void sntpSyncCb(struct timeval *tv) {
 }
 
 bool Timekeeping::begin() {
-  setenv("TZ", TZ_STRING, 1);
+  // setenv copies the string, so the temporary is fine here (unlike the SNTP
+  // server name below).
+  setenv("TZ", settings.tz().c_str(), 1);
   tzset();
 
   if (!rtc.begin()) {
@@ -45,14 +48,14 @@ void Timekeeping::startNtp(const char *server) {
   sntp_set_time_sync_notification_cb(sntpSyncCb);
   // lwip SNTP stores the server-name POINTER, not a copy — it must point at
   // our persistent member, never at the caller's (possibly temporary) string.
-  configTzTime(TZ_STRING, _ntpServer.c_str());
+  configTzTime(settings.tz().c_str(), _ntpServer.c_str());
   Serial.printf("[time] NTP started, server %s\n", _ntpServer.c_str());
 }
 
 void Timekeeping::forceSync() {
   if (_ntpServer.length() == 0) return;
   Serial.println("[time] manual sync requested");
-  configTzTime(TZ_STRING, _ntpServer.c_str());  // re-init = immediate query
+  configTzTime(settings.tz().c_str(), _ntpServer.c_str());  // re-init = immediate query
 }
 
 void Timekeeping::queueNtpResult(time_t epoch) {

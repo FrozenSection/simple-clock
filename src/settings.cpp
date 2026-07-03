@@ -11,6 +11,7 @@ void Settings::begin() {
   _wifiSsid = _prefs.isKey("wssid") ? _prefs.getString("wssid") : "";
   _wifiPass = _prefs.isKey("wpass") ? _prefs.getString("wpass") : "";
   _ntpServer = _prefs.isKey("ntp") ? _prefs.getString("ntp") : DEFAULT_NTP_SERVER;
+  _tz = _prefs.isKey("tz") ? _prefs.getString("tz") : DEFAULT_TZ;
   _mqttHost = _prefs.isKey("mhost") ? _prefs.getString("mhost") : "";
   _mqttPort = _prefs.getUShort("mport", 1883);
   _mqttUser = _prefs.isKey("muser") ? _prefs.getString("muser") : "";
@@ -72,6 +73,13 @@ void Settings::clearWifi() {
   _wifiPass = "";
   _prefs.remove("wssid");
   _prefs.remove("wpass");
+}
+
+void Settings::setTz(const String &tz) {
+  String v = tz.length() ? tz : DEFAULT_TZ;
+  if (v == _tz) return;
+  _tz = v;
+  _prefs.putString("tz", _tz);
 }
 
 void Settings::setNtpServer(const String &server) {

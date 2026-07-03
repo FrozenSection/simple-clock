@@ -2,7 +2,7 @@
 
 #include <Arduino.h>
 
-#define FIRMWARE_VERSION "0.3.2"
+#define FIRMWARE_VERSION "0.3.4"
 
 // POSIX TZ string — DST rule changes are a one-string edit here.
 #define TZ_STRING "EST5EDT,M3.2.0,M11.1.0"
@@ -16,9 +16,12 @@
 
 #define DEFAULT_NTP_SERVER "pool.ntp.org"
 // Sanity window for NTP results before they may touch the DS3231: reject
-// anything before this firmware existed or implausibly far out (~2046).
+// anything before this firmware existed or after 2038-01-01. The upper bound
+// MUST fit in this core's 32-bit time_t — a larger literal wraps negative and
+// rejects every sync (learned the hard way; see v0.3.4).
 constexpr time_t NTP_SANE_MIN = 1783000000;
-constexpr time_t NTP_SANE_MAX = 2414000000;
+constexpr time_t NTP_SANE_MAX = 2145916800;
+static_assert(NTP_SANE_MAX > NTP_SANE_MIN, "NTP sanity window overflowed time_t");
 
 constexpr uint32_t WIFI_RETRY_MS = 30000;
 

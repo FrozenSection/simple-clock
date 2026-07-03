@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <WiFi.h>
 #include <Wire.h>
 
 #include "buttons.h"
@@ -71,6 +72,19 @@ static void handleSerial() {
     }
   } else if (cmd == 'p') {
     probeI2C();
+  } else if (cmd == 'n') {
+    IPAddress ip;
+    bool dnsOk = WiFi.hostByName("pool.ntp.org", ip);
+    Serial.printf("[net] DNS pool.ntp.org -> %s\n",
+                  dnsOk ? ip.toString().c_str() : "FAILED");
+    if (settings.mqttConfigured()) {
+      WiFiClient probe;
+      bool open = probe.connect(settings.mqttHost().c_str(),
+                                settings.mqttPort(), 3000);
+      Serial.printf("[net] TCP %s:%u -> %s\n", settings.mqttHost().c_str(),
+                    settings.mqttPort(), open ? "OPEN" : "closed/timeout");
+      probe.stop();
+    }
   } else {
     Serial.println("[cmd] T<epoch> | f | b<0-15> | a | s | p");
   }

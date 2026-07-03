@@ -42,8 +42,10 @@ bool Timekeeping::begin() {
 void Timekeeping::startNtp(const char *server) {
   _ntpServer = server;
   sntp_set_time_sync_notification_cb(sntpSyncCb);
-  configTzTime(TZ_STRING, server);
-  Serial.printf("[time] NTP started, server %s\n", server);
+  // lwip SNTP stores the server-name POINTER, not a copy — it must point at
+  // our persistent member, never at the caller's (possibly temporary) string.
+  configTzTime(TZ_STRING, _ntpServer.c_str());
+  Serial.printf("[time] NTP started, server %s\n", _ntpServer.c_str());
 }
 
 void Timekeeping::forceSync() {

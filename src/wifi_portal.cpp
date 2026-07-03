@@ -28,7 +28,7 @@ button{margin-top:18px;padding:10px 22px}
 <input type="text" name="ssid" list="nets" value="%SSID%" required>
 <datalist id="nets">%OPTS%</datalist>
 <label>WiFi password</label>
-<input type="password" name="pass">
+<input type="password" name="pass" placeholder="(unchanged if blank)">
 <label>NTP server</label>
 <input type="text" name="ntp" value="%NTP%">
 <label><input type="checkbox" name="h24" %H24%> 24-hour display</label>
@@ -40,7 +40,7 @@ button{margin-top:18px;padding:10px 22px}
 <label>MQTT username</label>
 <input type="text" name="muser" value="%MUSER%">
 <label>MQTT password</label>
-<input type="password" name="mpass">
+<input type="password" name="mpass" placeholder="(unchanged if blank)">
 <button>Save &amp; reboot</button>
 </form>
 <p><a href="/update">Firmware update</a></p>
@@ -120,7 +120,13 @@ void WifiPortal::handleSave() {
     server.send(400, "text/plain", "SSID required");
     return;
   }
-  settings.setWifi(ssid, server.arg("pass"));
+  // Blank password = keep the stored one (only when the SSID is unchanged —
+  // a NEW network with a blank password is genuinely an open network).
+  String wpass = server.arg("pass");
+  if (wpass.length() == 0 && ssid == settings.wifiSsid()) {
+    wpass = settings.wifiPass();
+  }
+  settings.setWifi(ssid, wpass);
   settings.setNtpServer(server.arg("ntp"));
   settings.setUse24h(server.hasArg("h24"));
   // Blank MQTT password keeps the stored one so editing other fields is safe.

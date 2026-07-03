@@ -16,7 +16,8 @@ void Settings::begin() {
   _mqttUser = _prefs.isKey("muser") ? _prefs.getString("muser") : "";
   _mqttPass = _prefs.isKey("mpass") ? _prefs.getString("mpass") : "";
   _minBrightness = _prefs.getUChar("minbri", 0);
-  _nightBlankLux = _prefs.getFloat("nightlux", 0);
+  // floats live in NVS as blobs; getFloat on a missing key logs an error
+  _nightBlankLux = _prefs.isKey("nightlux") ? _prefs.getFloat("nightlux") : 0;
 }
 
 void Settings::setMqtt(const String &host, uint16_t port, const String &user,

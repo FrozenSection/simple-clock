@@ -14,6 +14,11 @@ static WiFiClient net;
 static HADevice device;
 static HAMqtt mqtt(net, device, 16);
 
+// ArduinoHA stores the broker host/user/pass POINTERS, not copies — these
+// must outlive mqtt.begin(), so keep them in statics (a temporary String's
+// c_str() here becomes a dangling hostname and DNS fails on garbage).
+static String brokerHost, brokerUser, brokerPass;
+
 // Controls
 static HANumber numBrightness("brightness");
 static HASwitch swAuto("auto_dim");
@@ -161,9 +166,13 @@ void MqttHA::begin() {
   sLastSync.setDeviceClass("timestamp");
 
   mqtt.onConnected(onConnected);
-  mqtt.begin(settings.mqttHost().c_str(), settings.mqttPort(),
-             settings.mqttUser().c_str(), settings.mqttPass().c_str());
-  Serial.printf("[mqtt] configured for %s:%u\n", settings.mqttHost().c_str(),
+  brokerHost = settings.mqttHost();
+  brokerUser = settings.mqttUser();
+  brokerPass = settings.mqttPass();
+  mqtt.begin(brokerHost.c_str(), settings.mqttPort(),
+             brokerUser.length() ? brokerUser.c_str() : nullptr,
+             brokerPass.length() ? brokerPass.c_str() : nullptr);
+  Serial.printf("[mqtt] configured for %s:%u\n", brokerHost.c_str(),
                 settings.mqttPort());
 }
 

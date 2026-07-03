@@ -155,7 +155,7 @@ void loop() {
   autoDim.loop(now);
   portal.loop();
   timekeeping.loop();
-  mqttHA.loop();
+  if (portal.connected()) mqttHA.loop();  // no broker attempts while WiFi is down
 
   if (button.shortPressed() && !portal.apMode()) {
     Serial.printf("[btn] short press — OLED %s\n", oled.awake() ? "sleep" : "wake");

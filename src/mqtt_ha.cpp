@@ -197,9 +197,33 @@ void MqttHA::publishSensors() {
   }
 }
 
+static const char *stateName(int8_t s) {
+  switch (s) {
+    case HAMqtt::StateConnectionTimeout: return "connection timeout";
+    case HAMqtt::StateConnectionLost: return "connection lost";
+    case HAMqtt::StateConnectionFailed: return "connection failed";
+    case HAMqtt::StateDisconnected: return "disconnected";
+    case HAMqtt::StateConnected: return "connected";
+    case HAMqtt::StateBadProtocol: return "bad protocol";
+    case HAMqtt::StateBadClientId: return "bad client id";
+    case HAMqtt::StateUnavailable: return "broker unavailable";
+    case HAMqtt::StateBadCredentials: return "BAD CREDENTIALS";
+    case HAMqtt::StateUnauthorized: return "UNAUTHORIZED";
+    default: return "connecting";
+  }
+}
+
 void MqttHA::loop() {
   if (!_enabled) return;
   mqtt.loop();
+
+  static int8_t lastState = 99;
+  int8_t state = (int8_t)mqtt.getState();
+  if (state != lastState) {
+    lastState = state;
+    Serial.printf("[mqtt] state: %s\n", stateName(state));
+  }
+
   if (!mqtt.isConnected()) return;
 
   uint32_t now = millis();

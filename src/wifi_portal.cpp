@@ -110,7 +110,7 @@ void WifiPortal::handleRoot() {
   page.replace("%MHOST%", settings.mqttHost());
   page.replace("%MPORT%", String(settings.mqttPort()));
   page.replace("%MUSER%", settings.mqttUser());
-  server.send(200, "text/html", page);
+  server.send(200, "text/html; charset=utf-8", page);
 }
 
 void WifiPortal::handleSave() {
@@ -134,7 +134,7 @@ void WifiPortal::handleSave() {
   if (mpass.length() == 0) mpass = settings.mqttPass();
   settings.setMqtt(server.arg("mhost"), server.arg("mport").toInt(),
                    server.arg("muser"), mpass);
-  server.send(200, "text/html",
+  server.send(200, "text/html; charset=utf-8",
               "<html><body style=\"font-family:sans-serif\"><h2>Saved</h2>"
               "<p>Rebooting — the clock will join <b>" + ssid +
               "</b>.</p></body></html>");

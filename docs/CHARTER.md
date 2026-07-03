@@ -1,4 +1,4 @@
-# Under-TV Clock — Project Charter v0.3
+# Under-TV Clock — Project Charter v0.4
 
 ## Overview
 
@@ -17,7 +17,7 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
 | DS3231 Precision RTC – STEMMA QT | Adafruit #5188 | Requires CR1220 coin cell (not included) |
 | VEML7700 ambient light sensor, STEMMA QT | Adafruit #4162 | Drives auto-dim |
 | 0.96" SSD1306 OLED, I2C, 128x64 | Hosyond 5-pack (Amazon) | Qty needed: 1; pack gives spares. Bare 4-pin header, not STEMMA QT — soldered onto the I2C bus (see GPIO budget) |
-| 7mm momentary pushbutton, prewired, SPST | Gebildet 12-pack (Amazon) | Qty needed: 2; pack gives spares for future projects |
+| 7mm momentary pushbutton, prewired, SPST | Gebildet 12-pack (Amazon) | Qty needed: 1; pack gives spares for future projects |
 | STEMMA QT cables | Qty 3 | Feather → 7-seg → RTC → VEML7700 chain |
 | CR1220 coin cell | — | For DS3231 backup |
 | USB-C cable + 5V USB adapter | — | Standard power, no special supply needed |
@@ -31,12 +31,15 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
 | 7-segment backpack | 0x70 (jumper-adjustable 0x70–0x77) |
 
 ### GPIO budget
-- I2C bus (SDA/SCL): 2 pins, shared by all four I2C devices. STEMMA QT chain
-  covers the 7-seg, RTC, and VEML7700; the OLED is soldered directly to the
-  Feather's SDA/SCL pads (no adapter cable for this build).
-- 2x buttons: 2 ordinary GPIOs (GPIO32 and GPIO33), `INPUT_PULLUP`, buttons
-  switch to GND — no external resistors. Avoid GPIO12 (boot strapping pin) and
-  GPIO13 (onboard red LED).
+- I2C bus (SDA/SCL): 2 pins, shared by all four I2C devices. Topology:
+  Feather QT port → 7-seg → VEML7700 via intact QT cables; a third QT cable is
+  cut in half, its JST end in the VEML's free port and its wires soldered to
+  the RTC pads (red→Vin, black→GND, yellow→SCL, blue→SDA; BAT/32K/SQW/RST
+  unconnected). OLED soldered directly to the Feather's 3V/GND/SDA/SCL header
+  holes.
+- 1x button: GPIO33, `INPUT_PULLUP`, switches to GND — no external resistor.
+  GPIO32 reserved if a second button is ever needed; avoid GPIO12 (boot
+  strapping pin) and GPIO13 (onboard red LED).
 - No SPI wiring needed (OLED is I2C).
 
 ## Firmware & Behavior Decisions
@@ -49,7 +52,9 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
 - **Time source:** NTP resyncs the RTC periodically; RTC covers boot-before-WiFi
   and any outages.
 - **12/24-hour format:** Stored in NVS (`Preferences` library), survives power
-  cycles. Toggled by button 1. No PM indicator in 12-hour mode.
+  cycles. Changed via portal settings page / HA — no physical button (usage
+  would be near zero; serial `f` command covers the bench meanwhile). No PM
+  indicator in 12-hour mode.
 - **Brightness:** HT16K33's native 16-step register, driven by VEML7700 lux
   reading with hysteresis smoothing to avoid flicker at borderline light levels.
   Curve endpoints (min brightness, and whether to blank the display entirely
@@ -80,12 +85,12 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
   (S, E, and lowercase t all render cleanly on 7-segment; "setup" doesn't fit
   in 4 digits). Fall back to dashes if it proves illegible on real glass.
 - **OLED behavior:** Default off; auto-timeout back to off after 30–60s of
-  inactivity. Button 2 short press wakes it: QR/AP setup screen when
+  inactivity. Button short press wakes it: QR/AP setup screen when
   unconfigured, status screen (SSID, IP, RSSI, last sync, lux/brightness) when
   configured.
-- **Button long-press:** Button 2 held 5 s = forget WiFi and return to AP setup
-  mode. OLED wakes on press; from 3 s it shows a reset warning countdown, and
-  releasing early cancels. Button 1 long-press unassigned for now.
+- **Button long-press:** Held 5 s = forget WiFi and return to AP setup mode.
+  OLED wakes on press; from 3 s it shows a reset warning countdown, and
+  releasing early cancels.
 
 ## Home Assistant / MQTT Integration
 
@@ -112,14 +117,16 @@ MQTT discovery, entities auto-created on the HA side:
   room light without line-of-sight to the red digits (avoids an auto-dim
   feedback loop; firmware hysteresis is the backstop, placement is the fix).
 - Open cutout for the 7-segment face — no tint or diffuser window.
-- OLED cutout on the front; both buttons on the rear panel — rarely touched
-  after setup. Rear presses push the unit backward, so either grippy feet or a
-  recessed/top-edge button pocket so a press doesn't slide the clock.
+- OLED cutout on the front; the single button on the rear panel — rarely
+  touched after setup. Rear presses push the unit backward, so either grippy
+  feet or a recessed/top-edge button pocket so a press doesn't slide the
+  clock.
 
 ## Open Items
 
 - Enclosure detail design: exact side-by-side dimensions, rear button
   placement/recess, VEML7700 recess/baffle geometry
+- Solder work: cut QT cable → RTC pads; OLED + button direct to Feather
 - Night behavior tuning (min brightness vs. full blank below threshold) — do
   after enclosure is built and sensor is in final position, via the MQTT knobs
 - Quick QR scannability sanity check on real hardware (low risk now that AP
@@ -132,6 +139,10 @@ MQTT discovery, entities auto-created on the HA side:
 
 ## Changelog
 
+- **v0.4 (2026-07-03):** Dropped to a single button (GPIO33) — 12/24 h format
+  moves to portal settings/HA; GPIO32 reserved. Final wiring topology decided:
+  QT chain Feather → 7-seg → VEML, cut QT cable from VEML's free port to RTC
+  pads, OLED and button direct-soldered to Feather headers.
 - **v0.3 (2026-07-02):** UI decisions: colon solid, never blinks; no PM dot in
   12-hour mode; button 2 5-second long-press = WiFi reset with OLED warning
   countdown from 3 s; 7-seg shows `SEt` in setup mode; OLED short-press shows a

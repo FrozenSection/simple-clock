@@ -8,8 +8,7 @@
 #include "settings.h"
 #include "timekeeping.h"
 
-static Button button1(PIN_BUTTON_1);
-static Button button2(PIN_BUTTON_2, BUTTON_LONG_PRESS_MS);
+static Button button(PIN_BUTTON, BUTTON_LONG_PRESS_MS);
 
 static void scanI2C() {
   Serial.print("[i2c] found:");
@@ -21,9 +20,11 @@ static void scanI2C() {
 }
 
 static void probeI2C();
+static void updateDisplay();
 
 // Bench-test serial commands until WiFi/NTP/MQTT exist:
 //   T<epoch>  set time from UTC epoch seconds (e.g. T1751500000)
+//   f         toggle 12/24 h format (no button for this — settings/HA later)
 //   b<0-15>   manual brightness override
 //   a         back to auto brightness
 //   s         status
@@ -41,6 +42,10 @@ static void handleSerial() {
     } else {
       Serial.println("[cmd] bad epoch — try T<utc epoch seconds>");
     }
+  } else if (cmd == 'f') {
+    settings.setUse24h(!settings.use24h());
+    Serial.printf("[cmd] format now %s\n", settings.use24h() ? "24h" : "12h");
+    updateDisplay();
   } else if (cmd == 'b') {
     int level = atoi(line.c_str() + 1);
     autoDim.setManual(constrain(level, 0, 15));
@@ -64,7 +69,7 @@ static void handleSerial() {
   } else if (cmd == 'p') {
     probeI2C();
   } else {
-    Serial.println("[cmd] T<epoch> | b<0-15> | a | s | p");
+    Serial.println("[cmd] T<epoch> | f | b<0-15> | a | s | p");
   }
 }
 
@@ -123,30 +128,23 @@ void setup() {
   segDisplay.begin();
   timekeeping.begin();
   autoDim.begin();
-  button1.begin();
-  button2.begin();
+  button.begin();
 
   updateDisplay();
-  Serial.println("[boot] ready — commands: T<epoch> | b<0-15> | a | s");
+  Serial.println("[boot] ready — commands: T<epoch> | f | b<0-15> | a | s | p");
 }
 
 void loop() {
   uint32_t now = millis();
 
-  button1.loop(now);
-  button2.loop(now);
+  button.loop(now);
   autoDim.loop(now);
 
-  if (button1.shortPressed()) {
-    settings.setUse24h(!settings.use24h());
-    Serial.printf("[btn1] format now %s\n", settings.use24h() ? "24h" : "12h");
-    updateDisplay();
+  if (button.shortPressed()) {
+    Serial.println("[btn] short press (OLED wake — not implemented yet)");
   }
-  if (button2.shortPressed()) {
-    Serial.println("[btn2] short press (OLED wake — not implemented yet)");
-  }
-  if (button2.longPressed()) {
-    Serial.println("[btn2] long press (WiFi reset — not implemented yet)");
+  if (button.longPressed()) {
+    Serial.println("[btn] long press (WiFi reset — not implemented yet)");
   }
 
   static uint32_t lastTick = 0;

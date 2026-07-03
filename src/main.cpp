@@ -4,6 +4,7 @@
 #include "buttons.h"
 #include "config.h"
 #include "dimming.h"
+#include "oled.h"
 #include "seg_display.h"
 #include "settings.h"
 #include "timekeeping.h"
@@ -128,6 +129,7 @@ void setup() {
   segDisplay.begin();
   timekeeping.begin();
   autoDim.begin();
+  oled.begin();
   button.begin();
 
   updateDisplay();
@@ -141,11 +143,22 @@ void loop() {
   autoDim.loop(now);
 
   if (button.shortPressed()) {
-    Serial.println("[btn] short press (OLED wake — not implemented yet)");
+    Serial.printf("[btn] short press — OLED %s\n", oled.awake() ? "sleep" : "wake");
+    if (oled.awake()) {
+      oled.sleep();
+    } else {
+      oled.wake();
+    }
+  }
+  uint32_t held;
+  if (button.heldMs(held) && held >= 3000) {
+    oled.showResetWarning(held);
   }
   if (button.longPressed()) {
-    Serial.println("[btn] long press (WiFi reset — not implemented yet)");
+    Serial.println("[btn] long press — WiFi reset (stub; portal not built yet)");
+    oled.showResetFired();
   }
+  oled.loop(now);
 
   static uint32_t lastTick = 0;
   if (now - lastTick >= DISPLAY_TICK_MS) {

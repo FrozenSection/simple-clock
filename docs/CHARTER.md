@@ -110,9 +110,9 @@ MQTT discovery, entities auto-created on the HA side:
 ## Enclosure
 
 - Designed in SolidWorks, printed on the H2D or A1 Mini.
-- Layout (as you face the clock): VEML7700 on the left, 7-segment display in
-  the middle, OLED on the right. Longer enclosure, but gives each element its
-  own zone.
+- Layout (as you face the clock): OLED on the left, 7-segment display in the
+  middle, VEML7700 on the right (flipped from the original plan after
+  test-fitting). Longer enclosure, but gives each element its own zone.
 - VEML7700 recessed behind a transparent PETG window, positioned so it reads
   room light without line-of-sight to the red digits (avoids an auto-dim
   feedback loop; firmware hysteresis is the backstop, placement is the fix).

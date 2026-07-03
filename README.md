@@ -25,3 +25,15 @@ Firmware v0.3.x — feature-complete and field-verified on final hardware:
 Bench serial commands (115200): `T<epoch>` `f` `b<0-15>` `a` `s` `p` `n`.
 
 Remaining work: enclosure design (SolidWorks), night-dim tuning in situ.
+
+## Security note
+
+The setup-AP password doubles as basic auth for the settings page and OTA
+endpoint, and it's compiled in (`AP_PASS` in [src/config.h](src/config.h) —
+and yes, it's in this public repo). That's a deliberate trade-off for a
+LAN-only family clock: an attacker needs to be on your WiFi first. If your
+threat model differs, change `AP_PASS` before building.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

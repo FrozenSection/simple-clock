@@ -106,7 +106,8 @@ void OledUI::showResetFired() {
   _wakeAt = millis();
 }
 
-void OledUI::loop(uint32_t nowMs) {
+void OledUI::loop() {
+  uint32_t nowMs = millis();
   if (!_present || _state == State::OFF) return;
 
   // A canceled warning (no showResetWarning calls anymore = button released

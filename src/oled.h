@@ -13,7 +13,10 @@ class OledUI {
 
   void wake();
   void sleep();
-  void loop(uint32_t nowMs);
+  // No timestamp parameter on purpose: all OledUI timers are stamped with a
+  // fresh millis() after slow I2C renders, so comparing them against the
+  // loop-top timestamp underflows. This module reads its own clock.
+  void loop();
 
   // Called every loop while the button is held past the warning threshold.
   void showResetWarning(uint32_t heldMs);

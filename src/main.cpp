@@ -162,7 +162,7 @@ void loop() {
   if (heldNow && !resetFired && held >= BUTTON_WARN_MS) {
     oled.showResetWarning(held);
   }
-  oled.loop(now);
+  oled.loop();
 
   static uint32_t lastTick = 0;
   if (now - lastTick >= DISPLAY_TICK_MS) {

@@ -1,7 +1,6 @@
 #include "oled.h"
 
 #include <Adafruit_SSD1306.h>
-#include <qrcode.h>
 
 #include "config.h"
 #include "dimming.h"
@@ -73,41 +72,35 @@ void OledUI::renderStatus() {
   ssd.display();
 }
 
+// Text-only setup screen. No QR: this panel is the dual-color SSD1306
+// variant — a separate yellow strip (rows 0-15) and blue area (rows 16-63)
+// with a physical gap between them, which breaks any QR spanning the
+// boundary (and the blue zone alone is too short for a WIFI: payload).
+// Instead, lean into the zones: yellow header, big credentials in blue.
 void OledUI::showApScreen(const char *ssid, const char *pass, const char *ip) {
   if (!_present) return;
   ssd.ssd1306_command(SSD1306_DISPLAYON);
   _state = State::AP_SCREEN;
 
-  char payload[80];
-  snprintf(payload, sizeof(payload), "WIFI:T:WPA;S:%s;P:%s;;", ssid, pass);
-  QRCode qr;
-  uint8_t qrData[qrcode_getBufferSize(3)];
-  qrcode_initText(&qr, qrData, 3, ECC_LOW, payload);  // v3 = 29x29 modules
-
   ssd.clearDisplay();
-  // QR: dark modules on a lit background, 2 px/module, centered in 64x64.
-  ssd.fillRect(0, 0, 62, 64, SSD1306_WHITE);
-  int off = (64 - qr.size * 2) / 2;
-  for (uint8_t y = 0; y < qr.size; y++) {
-    for (uint8_t x = 0; x < qr.size; x++) {
-      if (qrcode_getModule(&qr, x, y)) {
-        ssd.fillRect(off - 1 + x * 2, off + y * 2, 2, 2, SSD1306_BLACK);
-      }
-    }
-  }
   ssd.setTextColor(SSD1306_WHITE);
-  ssd.setTextSize(1);
   ssd.setTextWrap(false);
-  ssd.setCursor(66, 0);
-  ssd.print("Join WiFi");
-  ssd.setCursor(66, 12);
+
+  // Yellow strip: header
+  ssd.setTextSize(1);
+  ssd.setCursor(0, 4);
+  ssd.print("Setup - join WiFi:");
+
+  // Blue zone: credentials big enough to read from the couch
+  ssd.setTextSize(2);
+  ssd.setCursor(0, 18);
   ssd.print(ssid);
-  ssd.setCursor(66, 22);
+  ssd.setCursor(0, 36);
   ssd.print(pass);
-  ssd.setCursor(66, 42);
-  ssd.print("then open");
-  ssd.setCursor(62, 54);
-  ssd.print(ip);
+
+  ssd.setTextSize(1);
+  ssd.setCursor(0, 56);
+  ssd.printf("browse to %s", ip);
   ssd.display();
 }
 

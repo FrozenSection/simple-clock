@@ -16,7 +16,7 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
 | 1.2" 4-Digit 7-Segment Display w/I2C Backpack, Red, STEMMA QT | Adafruit #1270 (via DigiKey — confirm stock) | Colon built into the display glass; ~5 min soldering to attach digit module to backpack |
 | DS3231 Precision RTC – STEMMA QT | Adafruit #5188 | Requires CR1220 coin cell (not included) |
 | VEML7700 ambient light sensor, STEMMA QT | Adafruit #4162 | Drives auto-dim |
-| 0.96" SSD1306 OLED, I2C, 128x64 | Hosyond 5-pack (Amazon) | Qty needed: 1; pack gives spares. Bare 4-pin header, not STEMMA QT — soldered onto the I2C bus (see GPIO budget) |
+| 0.96" SSD1306 OLED, I2C, 128x64 | Hosyond 5-pack (Amazon) | Qty needed: 1; pack gives spares. Bare 4-pin header, not STEMMA QT — soldered onto the I2C bus (see GPIO budget). Dual-color panel: yellow rows 0-15, blue rows 16-63, physical gap at the boundary |
 | 7mm momentary pushbutton, prewired, SPST | Gebildet 12-pack (Amazon) | Qty needed: 1; pack gives spares for future projects |
 | STEMMA QT cables | Qty 3 | Feather → 7-seg → RTC → VEML7700 chain |
 | CR1220 coin cell | — | For DS3231 backup |
@@ -77,23 +77,26 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
 - **Diffusion:** Not needed — 7-segment digits are self-diffusing through their
   own plastic segment windows.
 - **WiFi setup:** No hardcoded credentials. Boots to AP + captive portal if
-  unconfigured. AP creds `SimpleClk` / `clock1234` (short enough for the
-  OLED's text column and a compact QR). The WiFi-join QR
-  (`WIFI:T:WPA;S:<SSID>;P:<password>;;`) is version 3 (29×29 modules) at
-  2px/module beside the credentials and portal IP as fallback text (iOS
-  sometimes needs manual "Join without Internet" instead of auto-popping the
-  portal). Config page at 192.168.4.1: network picker (live scan), password,
-  NTP server, 12/24 h. Saving reboots into STA mode.
+  unconfigured. AP creds `SimpleClk` / `clock1234`. Setup screen is TEXT ONLY —
+  the QR idea died on hardware: the dual-color OLED's physical yellow/blue gap
+  breaks any code spanning it, the blue zone alone is too short for a `WIFI:`
+  payload, and OLED PWM flicker fights phone cameras anyway. Layout leans into
+  the zones instead: yellow header, size-2 SSID/password in blue, portal IP at
+  the bottom. (A single-color OLED would make the QR viable again — the code
+  is in git history at v0.2.1 if that swap ever happens.) Config page at
+  192.168.4.1: network picker (live scan), password, NTP server, 12/24 h.
+  Saving reboots into STA mode. iOS sometimes needs manual "Join without
+  Internet" instead of auto-popping the portal.
 - **Settings auth:** Exposure is settings-only (no secrets beyond WiFi creds),
   so risk is limited — but lock down the config/OTA endpoints anyway: AP is
   WPA2, and the web UI (portal in STA mode + ElegantOTA page) gets basic auth
   (`admin` / the AP password). AP-mode setup is unauthenticated — you're
-  physically present holding the QR.
+  physically present reading the credentials off the clock.
 - **Setup-mode display:** While in AP/portal mode the 7-seg shows `CnF`.
   `SEt` was rejected because S and 5 are the same segments; `CnfG` because
   uppercase G reads as a near-6. C, n, and F have no digit lookalikes.
 - **OLED behavior:** Default off; auto-timeout back to off after 30–60s of
-  inactivity. Button short press wakes it: QR/AP setup screen when
+  inactivity. Button short press wakes it: AP credentials setup screen when
   unconfigured, status screen (SSID, IP, RSSI, last sync, lux/brightness) when
   configured.
 - **Button long-press:** Held 5 s = forget WiFi and return to AP setup mode.
@@ -134,11 +137,8 @@ MQTT discovery, entities auto-created on the HA side:
 
 - Enclosure detail design: exact side-by-side dimensions, rear button
   placement/recess, VEML7700 recess/baffle geometry
-- Solder work: cut QT cable → RTC pads; OLED + button direct to Feather
 - Night behavior tuning (min brightness vs. full blank below threshold) — do
   after enclosure is built and sensor is in final position, via the MQTT knobs
-- Quick QR scannability sanity check on real hardware (low risk now that AP
-  creds are firmware-chosen and short; IP fallback text stays regardless)
 - Breadboard check: the 1.2" backpack's LED supply (V+) wants 5V for full
   brightness — STEMMA QT carries 3.3V only. If digits are dim on QT power
   alone, jumper V+ to the Feather's USB (5V) pin
@@ -147,6 +147,9 @@ MQTT discovery, entities auto-created on the HA side:
 
 ## Changelog
 
+- **v0.6 (2026-07-03):** QR setup dropped after hardware test — the Hosyond
+  OLED turned out to be the dual-color (yellow/blue) variant whose physical
+  zone gap breaks a spanning QR. Setup screen is now text-only, zone-aware.
 - **v0.5 (2026-07-03):** WiFi layer implemented (fw v0.2.x). Setup word is
   `CnF`, not `SEt` (S≡5 on 7-seg). AP creds SimpleClk/clock1234, QR bumped to
   version 3, portal with network scan + NTP server + 12/24 h fields. NTP

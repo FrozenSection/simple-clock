@@ -2,7 +2,7 @@
 
 #include <Arduino.h>
 
-#define FIRMWARE_VERSION "0.3.7"
+#define FIRMWARE_VERSION "0.4.0"
 
 // POSIX TZ string — DST rule changes are a one-string edit here.
 #define TZ_STRING "EST5EDT,M3.2.0,M11.1.0"

@@ -84,12 +84,15 @@ void OledUI::renderStatus() {
   }
 
   ssd.setCursor(0, 40);
+  char zone[8] = "";
+  struct tm lt;
+  if (timekeeping.localTime(lt)) strftime(zone, sizeof(zone), "%Z", &lt);
   if (timekeeping.ntpSynced()) {
     char age[8];
     formatAge(time(nullptr) - timekeeping.lastSyncAt(), age, sizeof(age));
-    ssd.printf("NTP %s ago  %+lds", age, timekeeping.lastDrift());
+    ssd.printf("NTP %s ago %+lds %s", age, timekeeping.lastDrift(), zone);
   } else {
-    ssd.print("NTP: not synced");
+    ssd.printf("NTP: not synced %s", zone);
   }
 
   ssd.setCursor(0, 48);

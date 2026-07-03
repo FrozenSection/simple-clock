@@ -34,6 +34,8 @@ static HASensorNumber sBright("brightness_now", HASensorNumber::PrecisionP0);
 static HASensorNumber sUptime("uptime", HASensorNumber::PrecisionP0);
 static HASensorNumber sDrift("rtc_drift", HASensorNumber::PrecisionP0);
 static HASensor sLastSync("last_sync");
+static HASensor sTimezone("timezone");
+static HABinarySensor bRtcBattery("rtc_battery");
 
 static void onBrightness(HANumeric value, HANumber *sender) {
   if (!value.isSet()) return;
@@ -91,6 +93,7 @@ static void onConnected() {
   sw24.setState(settings.use24h(), true);
   numMinBright.setState((int32_t)settings.minBrightness(), true);
   numNightLux.setState(settings.nightBlankLux(), true);
+  bRtcBattery.setState(timekeeping.rtcLostPower(), true);
 }
 
 void MqttHA::begin() {
@@ -165,6 +168,14 @@ void MqttHA::begin() {
   sLastSync.setName("Last NTP sync");
   sLastSync.setDeviceClass("timestamp");
 
+  sTimezone.setName("Timezone");
+  sTimezone.setIcon("mdi:map-clock");
+
+  // ON = the RTC lost time while unpowered — a first boot, or a dead CR1220
+  // during an outage. device_class battery renders it as a low-battery alert.
+  bRtcBattery.setName("RTC battery");
+  bRtcBattery.setDeviceClass("battery");
+
   mqtt.onConnected(onConnected);
   brokerHost = settings.mqttHost();
   brokerUser = settings.mqttUser();
@@ -185,6 +196,18 @@ void MqttHA::publishSensors() {
   sLux.setValue(autoDim.lux());
   sBright.setValue((int32_t)(autoDim.displayOff() ? 0 : autoDim.level()));
   sUptime.setValue((int32_t)(esp_timer_get_time() / 1000000LL));
+
+  if (timekeeping.timeValid()) {
+    struct tm lt;
+    timekeeping.localTime(lt);
+    char zone[8];
+    strftime(zone, sizeof(zone), "%Z", &lt);
+    static char lastZone[8] = "";
+    if (strcmp(zone, lastZone) != 0) {
+      strncpy(lastZone, zone, sizeof(lastZone));
+      sTimezone.setValue(zone);
+    }
+  }
 
   if (timekeeping.ntpSynced() && timekeeping.lastSyncAt() != _publishedSyncAt) {
     _publishedSyncAt = timekeeping.lastSyncAt();

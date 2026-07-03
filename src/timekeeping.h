@@ -14,6 +14,10 @@ class Timekeeping {
   void loop();
   bool rtcPresent() const { return _rtcPresent; }
   bool timeValid() const { return _timeValid; }
+  // True if the RTC reported stopped-oscillator at boot: either a first-ever
+  // power-up or a dead/missing CR1220 during an outage. Surfaced in HA as a
+  // battery-problem indicator; latched for this boot.
+  bool rtcLostPower() const { return _rtcLostPower; }
 
   void startNtp(const char *server);
   void forceSync();  // re-kick SNTP (HA "sync now" button); no-op before startNtp
@@ -34,6 +38,7 @@ class Timekeeping {
  private:
   bool _rtcPresent = false;
   bool _timeValid = false;
+  bool _rtcLostPower = false;
   time_t _lastSyncAt = 0;
   long _lastDrift = 0;
   String _ntpServer;

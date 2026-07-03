@@ -25,7 +25,8 @@ bool Timekeeping::begin() {
   _rtcPresent = true;
 
   if (rtc.lostPower()) {
-    Serial.println("[time] DS3231 lost power — time invalid until set");
+    _rtcLostPower = true;
+    Serial.println("[time] DS3231 lost power — time invalid until set (check CR1220)");
     return true;
   }
 

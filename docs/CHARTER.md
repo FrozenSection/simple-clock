@@ -120,7 +120,11 @@ MQTT discovery, entities auto-created on the HA side:
   project is running), a manual "sync now" trigger, and a last-synced-time
   sensor.
 - **Diagnostics:** WiFi signal strength (RSSI), uptime, last sync timestamp,
-  RTC drift at last sync, ambient lux, and current brightness. (Deviation
+  RTC drift at last sync, ambient lux, current brightness, active timezone
+  (EST/EDT — live proof the automatic DST handling works), and an RTC-battery
+  binary sensor (ON after any boot where the RTC lost time = dead/missing
+  CR1220 during an outage; the DS3231 has no voltage readout, so this flag is
+  the honest capability without extra wiring). (Deviation
   from plan: ArduinoHA doesn't support HA's diagnostic entity category, so
   they arrive as regular sensors — hide them from dashboards on the HA side.)
 - **Implementation:** ArduinoHA (home-assistant-integration) — streams
@@ -157,6 +161,12 @@ MQTT discovery, entities auto-created on the HA side:
 
 ## Changelog
 
+- **v0.10 (2026-07-03):** fw v0.4.0 (pending flash — clock is off power for
+  enclosure work): timezone sensor in HA + zone abbreviation on the OLED NTP
+  line (visible DST confirmation), RTC-battery binary sensor from the DS3231
+  stopped-oscillator flag. BAT-pin ADC voltage monitoring considered and
+  rejected: the sense wire would drain the coin cell through the unpowered
+  ESP32's protection diodes whenever the clock is unplugged.
 - **v0.9 (2026-07-03):** Enclosure phase kickoff. Display power decided: QT
   3.3V only, no 5V jumper (understated brightness preferred). VEML7700 power
   LED jumper to be cut (sensor-adjacent glow). docs/DIMENSIONS.md added as

@@ -29,4 +29,6 @@ class Button {
   bool _longEvent = false;
 
   static const uint32_t DEBOUNCE_MS = 30;
+  // Releases after this count as an aborted long hold, not a short press.
+  static const uint32_t SHORT_PRESS_MAX_MS = 1000;
 };

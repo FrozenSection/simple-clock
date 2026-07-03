@@ -150,13 +150,17 @@ void loop() {
       oled.wake();
     }
   }
+  static bool resetFired = false;
   uint32_t held;
-  if (button.heldMs(held) && held >= 3000) {
-    oled.showResetWarning(held);
-  }
+  bool heldNow = button.heldMs(held);
+  if (!heldNow) resetFired = false;
   if (button.longPressed()) {
+    resetFired = true;
     Serial.println("[btn] long press — WiFi reset (stub; portal not built yet)");
     oled.showResetFired();
+  }
+  if (heldNow && !resetFired && held >= BUTTON_WARN_MS) {
+    oled.showResetWarning(held);
   }
   oled.loop(now);
 

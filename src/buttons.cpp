@@ -21,7 +21,7 @@ void Button::loop(uint32_t nowMs) {
   if (_stable) {
     _pressedAt = nowMs;
     _longFired = false;
-  } else if (!_longFired) {
+  } else if (!_longFired && nowMs - _pressedAt < SHORT_PRESS_MAX_MS) {
     _shortEvent = true;
   }
 }

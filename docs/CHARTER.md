@@ -1,4 +1,4 @@
-# Under-TV Clock — Project Charter v0.4
+# Under-TV Clock — Project Charter v0.5
 
 ## Overview
 
@@ -50,7 +50,12 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
   time via POSIX TZ string (`EST5EDT,M3.2.0,M11.1.0`) — no custom transition-date
   logic, survives DST rule changes as a one-string edit.
 - **Time source:** NTP resyncs the RTC periodically; RTC covers boot-before-WiFi
-  and any outages.
+  and any outages. NTP results are sanity-checked before they may touch the
+  DS3231 (must fall in a mid-2026–2046 window — a corrupted packet, e.g. 1970,
+  is rejected and the system clock rolled back to the RTC). The RTC is only
+  rewritten when NTP disagrees by ≥2 s. SNTP's callback runs on another task,
+  so it only queues the result; all validation and RTC I2C happen on the main
+  loop task.
 - **12/24-hour format:** Stored in NVS (`Preferences` library), survives power
   cycles. Changed via portal settings page / HA — no physical button (usage
   would be near zero; serial `f` command covers the bench meanwhile). No PM
@@ -72,18 +77,21 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
 - **Diffusion:** Not needed — 7-segment digits are self-diffusing through their
   own plastic segment windows.
 - **WiFi setup:** No hardcoded credentials. Boots to AP + captive portal if
-  unconfigured. AP SSID/password are firmware-chosen and deliberately short,
-  keeping the WiFi-join QR (`WIFI:T:WPA;S:<SSID>;P:<password>;;`) at QR
-  version 2 (25×25 modules) — renders at 2px/module on the OLED with a quiet
-  zone, comfortably scannable. OLED also shows the portal IP as fallback text
-  (iOS sometimes needs manual "Join without Internet" instead of auto-popping
-  the portal).
+  unconfigured. AP creds `SimpleClk` / `clock1234` (short enough for the
+  OLED's text column and a compact QR). The WiFi-join QR
+  (`WIFI:T:WPA;S:<SSID>;P:<password>;;`) is version 3 (29×29 modules) at
+  2px/module beside the credentials and portal IP as fallback text (iOS
+  sometimes needs manual "Join without Internet" instead of auto-popping the
+  portal). Config page at 192.168.4.1: network picker (live scan), password,
+  NTP server, 12/24 h. Saving reboots into STA mode.
 - **Settings auth:** Exposure is settings-only (no secrets beyond WiFi creds),
   so risk is limited — but lock down the config/OTA endpoints anyway: AP is
-  WPA2, and the web UI (portal in STA mode + ElegantOTA page) gets basic auth.
-- **Setup-mode display:** While in AP/portal mode the 7-seg shows `SEt`
-  (S, E, and lowercase t all render cleanly on 7-segment; "setup" doesn't fit
-  in 4 digits). Fall back to dashes if it proves illegible on real glass.
+  WPA2, and the web UI (portal in STA mode + ElegantOTA page) gets basic auth
+  (`admin` / the AP password). AP-mode setup is unauthenticated — you're
+  physically present holding the QR.
+- **Setup-mode display:** While in AP/portal mode the 7-seg shows `CnF`.
+  `SEt` was rejected because S and 5 are the same segments; `CnfG` because
+  uppercase G reads as a near-6. C, n, and F have no digit lookalikes.
 - **OLED behavior:** Default off; auto-timeout back to off after 30–60s of
   inactivity. Button short press wakes it: QR/AP setup screen when
   unconfigured, status screen (SSID, IP, RSSI, last sync, lux/brightness) when
@@ -139,6 +147,12 @@ MQTT discovery, entities auto-created on the HA side:
 
 ## Changelog
 
+- **v0.5 (2026-07-03):** WiFi layer implemented (fw v0.2.x). Setup word is
+  `CnF`, not `SEt` (S≡5 on 7-seg). AP creds SimpleClk/clock1234, QR bumped to
+  version 3, portal with network scan + NTP server + 12/24 h fields. NTP
+  sanity window (2026–2046) guards the DS3231; RTC rewritten only on ≥2 s
+  drift; sync validated on the main task to avoid cross-task I2C. OLED title
+  is "Simple Clock - vX.Y.Z".
 - **v0.4 (2026-07-03):** Dropped to a single button (GPIO33) — 12/24 h format
   moves to portal settings/HA; GPIO32 reserved. Final wiring topology decided:
   QT chain Feather → 7-seg → VEML, cut QT cable from VEML's free port to RTC

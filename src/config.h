@@ -2,10 +2,25 @@
 
 #include <Arduino.h>
 
-#define FIRMWARE_VERSION "0.1.8"
+#define FIRMWARE_VERSION "0.2.1"
 
 // POSIX TZ string — DST rule changes are a one-string edit here.
 #define TZ_STRING "EST5EDT,M3.2.0,M11.1.0"
+
+// Setup AP. Short creds keep the WiFi QR small; 9 chars fits the OLED's
+// text column next to the QR code.
+#define AP_SSID "SimpleClk"
+#define AP_PASS "clock1234"
+// Basic auth for the settings/OTA pages once on the home network.
+#define PORTAL_USER "admin"
+
+#define DEFAULT_NTP_SERVER "pool.ntp.org"
+// Sanity window for NTP results before they may touch the DS3231: reject
+// anything before this firmware existed or implausibly far out (~2046).
+constexpr time_t NTP_SANE_MIN = 1783000000;
+constexpr time_t NTP_SANE_MAX = 2414000000;
+
+constexpr uint32_t WIFI_RETRY_MS = 30000;
 
 // The single button switches to GND, internal pull-up. Short press: OLED
 // wake; 5 s hold: WiFi reset. (12/24 h moved to portal settings + HA.)

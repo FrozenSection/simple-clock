@@ -36,6 +36,17 @@ void SegDisplay::showTime(uint8_t hour, uint8_t minute, bool use24h) {
   seg.writeDisplay();
 }
 
+void SegDisplay::showConfig() {
+  if (!_present) return;
+  static const uint8_t SEG_C = 0x39, SEG_n = 0x54, SEG_F = 0x71;
+  seg.clear();
+  seg.writeDigitRaw(POS[1], SEG_C);
+  seg.writeDigitRaw(POS[2], SEG_n);
+  seg.writeDigitRaw(POS[3], SEG_F);
+  seg.drawColon(false);
+  seg.writeDisplay();
+}
+
 void SegDisplay::showDashes() {
   if (!_present) return;
   seg.clear();

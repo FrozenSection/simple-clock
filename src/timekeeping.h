@@ -3,23 +3,38 @@
 #include <Arduino.h>
 
 // DS3231 always stores UTC. Local time/DST is computed at display time via
-// the POSIX TZ string (TZ_STRING in config.h).
+// the POSIX TZ string (TZ_STRING in config.h). NTP resyncs the RTC, but only
+// after a sanity check — a corrupted NTP result (1970, rollover garbage)
+// must never overwrite a healthy RTC. The SNTP callback fires on a different
+// FreeRTOS task, so it only queues the result; loop() validates it and does
+// all RTC I2C from the main task.
 class Timekeeping {
  public:
   bool begin();  // returns false if RTC not found
+  void loop();
   bool rtcPresent() const { return _rtcPresent; }
   bool timeValid() const { return _timeValid; }
 
-  // Set from a UTC epoch (serial command now, NTP later). Writes the RTC and
-  // the system clock.
+  void startNtp(const char *server);
+  bool ntpSynced() const { return _lastSyncAt != 0; }
+  time_t lastSyncAt() const { return _lastSyncAt; }
+
+  // Set from a UTC epoch (serial command or validated NTP). Writes the RTC
+  // and the system clock.
   void setUtcEpoch(time_t epoch);
 
   // Local wall-clock time for display. Returns false if time isn't valid yet.
   bool localTime(struct tm &out);
 
+  // Called from the SNTP task callback — queue only, no I2C.
+  void queueNtpResult(time_t epoch);
+
  private:
   bool _rtcPresent = false;
   bool _timeValid = false;
+  time_t _lastSyncAt = 0;
+  volatile bool _pendingSync = false;
+  volatile time_t _pendingEpoch = 0;
 };
 
 extern Timekeeping timekeeping;

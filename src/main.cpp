@@ -8,6 +8,7 @@
 #include "seg_display.h"
 #include "settings.h"
 #include "timekeeping.h"
+#include "wifi_portal.h"
 
 static Button button(PIN_BUTTON, BUTTON_LONG_PRESS_MS);
 
@@ -96,6 +97,10 @@ static void probeI2C() {
 }
 
 static void updateDisplay() {
+  if (portal.apMode()) {
+    segDisplay.showConfig();
+    return;
+  }
   struct tm lt;
   if (!timekeeping.localTime(lt)) {
     segDisplay.showDashes();
@@ -131,6 +136,11 @@ void setup() {
   autoDim.begin();
   oled.begin();
   button.begin();
+  portal.begin();
+
+  if (portal.apMode()) {
+    oled.showApScreen(AP_SSID, AP_PASS, portal.ipString().c_str());
+  }
 
   updateDisplay();
   Serial.println("[boot] ready — commands: T<epoch> | f | b<0-15> | a | s | p");
@@ -141,8 +151,10 @@ void loop() {
 
   button.loop(now);
   autoDim.loop(now);
+  portal.loop();
+  timekeeping.loop();
 
-  if (button.shortPressed()) {
+  if (button.shortPressed() && !portal.apMode()) {
     Serial.printf("[btn] short press — OLED %s\n", oled.awake() ? "sleep" : "wake");
     if (oled.awake()) {
       oled.sleep();
@@ -154,12 +166,14 @@ void loop() {
   uint32_t held;
   bool heldNow = button.heldMs(held);
   if (!heldNow) resetFired = false;
-  if (button.longPressed()) {
+  if (button.longPressed() && !portal.apMode()) {
     resetFired = true;
-    Serial.println("[btn] long press — WiFi reset (stub; portal not built yet)");
+    Serial.println("[btn] long press — WiFi reset");
     oled.showResetFired();
+    delay(1500);            // let the message land before the reboot
+    portal.factoryReset();  // clears creds + restarts into AP mode
   }
-  if (heldNow && !resetFired && held >= BUTTON_WARN_MS) {
+  if (heldNow && !resetFired && held >= BUTTON_WARN_MS && !portal.apMode()) {
     oled.showResetWarning(held);
   }
   oled.loop();

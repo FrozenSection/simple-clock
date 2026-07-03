@@ -13,6 +13,9 @@ class OledUI {
 
   void wake();
   void sleep();
+  // Pinned QR + credentials screen for AP mode — no timeout, it's the
+  // instruction sheet while someone is mid-setup.
+  void showApScreen(const char *ssid, const char *pass, const char *ip);
   // No timestamp parameter on purpose: all OledUI timers are stamped with a
   // fresh millis() after slow I2C renders, so comparing them against the
   // loop-top timestamp underflows. This module reads its own clock.
@@ -24,7 +27,7 @@ class OledUI {
   void showResetFired();
 
  private:
-  enum class State { OFF, STATUS, WARNING, RESET_FIRED };
+  enum class State { OFF, STATUS, WARNING, RESET_FIRED, AP_SCREEN };
 
   void renderStatus();
 

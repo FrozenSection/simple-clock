@@ -1,6 +1,7 @@
 #include "timekeeping.h"
 
 #include <RTClib.h>
+#include <esp_sntp.h>
 #include <sys/time.h>
 
 #include "config.h"
@@ -8,6 +9,10 @@
 Timekeeping timekeeping;
 
 static RTC_DS3231 rtc;
+
+static void sntpSyncCb(struct timeval *tv) {
+  timekeeping.queueNtpResult(tv->tv_sec);
+}
 
 bool Timekeeping::begin() {
   setenv("TZ", TZ_STRING, 1);
@@ -32,6 +37,52 @@ bool Timekeeping::begin() {
   Serial.printf("[time] system clock seeded from RTC, UTC epoch %lu\n",
                 (unsigned long)now.unixtime());
   return true;
+}
+
+void Timekeeping::startNtp(const char *server) {
+  sntp_set_time_sync_notification_cb(sntpSyncCb);
+  configTzTime(TZ_STRING, server);
+  Serial.printf("[time] NTP started, server %s\n", server);
+}
+
+void Timekeeping::queueNtpResult(time_t epoch) {
+  _pendingEpoch = epoch;
+  _pendingSync = true;
+}
+
+void Timekeeping::loop() {
+  if (!_pendingSync) return;
+  _pendingSync = false;
+  time_t epoch = _pendingEpoch;
+
+  // SNTP has already set the system clock before we get here — validate,
+  // and if the result is garbage, roll the system clock back to the RTC.
+  if (epoch < NTP_SANE_MIN || epoch > NTP_SANE_MAX) {
+    Serial.printf("[time] REJECTED insane NTP result, epoch %ld\n", (long)epoch);
+    if (_rtcPresent && _timeValid) {
+      DateTime now = rtc.now();
+      struct timeval tv = {.tv_sec = (time_t)now.unixtime(), .tv_usec = 0};
+      settimeofday(&tv, nullptr);
+      Serial.println("[time] system clock restored from RTC");
+    }
+    return;
+  }
+
+  _timeValid = true;
+  _lastSyncAt = epoch;
+
+  if (_rtcPresent) {
+    time_t rtcEpoch = (time_t)rtc.now().unixtime();
+    long drift = (long)(epoch - rtcEpoch);
+    if (labs(drift) >= 2) {
+      rtc.adjust(DateTime((uint32_t)epoch));
+      Serial.printf("[time] NTP sync ok, RTC adjusted (drift %+lds)\n", drift);
+    } else {
+      Serial.printf("[time] NTP sync ok, RTC within %+lds — not rewritten\n", drift);
+    }
+  } else {
+    Serial.println("[time] NTP sync ok (no RTC to update)");
+  }
 }
 
 void Timekeeping::setUtcEpoch(time_t epoch) {

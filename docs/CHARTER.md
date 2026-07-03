@@ -68,8 +68,10 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
 - **Lux calibration:** VEML7700 sits behind a transparent PETG window (see
   Enclosure), which attenuates readings somewhat — apply a scale factor in
   firmware, calibrated once against open-air readings.
-- **OTA updates:** ElegantOTA. Device lives behind/under the TV; no USB fishing
-  for firmware tweaks.
+- **OTA updates:** ElegantOTA at `/update`, behind the same basic auth as the
+  settings page. mDNS makes the device reachable at `simpleclock.local`;
+  `scripts/ota.sh` builds and flashes in one command. Verified end-to-end —
+  no USB fishing behind the TV.
 - **Colon:** Built into the 7-segment display glass — no separate hardware or
   alignment work required. Lit solid whenever time is shown — no blinking
   (distraction in a busy family room). Off in setup mode. NTP-sync health is

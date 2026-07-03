@@ -1,6 +1,8 @@
 #include "wifi_portal.h"
 
 #include <DNSServer.h>
+#include <ESPmDNS.h>
+#include <ElegantOTA.h>
 #include <WebServer.h>
 #include <WiFi.h>
 
@@ -31,7 +33,9 @@ button{margin-top:18px;padding:10px 22px}
 <input type="text" name="ntp" value="%NTP%">
 <label><input type="checkbox" name="h24" %H24%> 24-hour display</label>
 <button>Save &amp; reboot</button>
-</form></body></html>)HTML";
+</form>
+<p><a href="/update">Firmware update</a></p>
+</body></html>)HTML";
 
 void WifiPortal::begin() {
   WiFi.setHostname("simpleclock");
@@ -44,6 +48,7 @@ void WifiPortal::begin() {
     Serial.printf("[wifi] connecting to %s\n", settings.wifiSsid().c_str());
   }
   setupRoutes();
+  ElegantOTA.begin(&server, PORTAL_USER, AP_PASS);  // /update, basic auth
   server.begin();
 }
 
@@ -128,6 +133,7 @@ void WifiPortal::handleCaptive() {
 void WifiPortal::loop() {
   if (_apMode) dns.processNextRequest();
   server.handleClient();
+  ElegantOTA.loop();  // finalize + reboot after an upload
 
   if (_apMode) return;
 
@@ -136,6 +142,12 @@ void WifiPortal::loop() {
     _connected = true;
     Serial.printf("[wifi] connected, IP %s, RSSI %d dBm\n",
                   WiFi.localIP().toString().c_str(), WiFi.RSSI());
+    static bool mdnsStarted = false;
+    if (!mdnsStarted && MDNS.begin("simpleclock")) {
+      mdnsStarted = true;
+      MDNS.addService("http", "tcp", 80);
+      Serial.println("[wifi] mDNS up: http://simpleclock.local");
+    }
     if (!_ntpStarted) {
       _ntpStarted = true;
       timekeeping.startNtp(settings.ntpServer().c_str());

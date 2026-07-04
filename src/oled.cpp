@@ -5,6 +5,7 @@
 #include "config.h"
 #include "dimming.h"
 #include "mqtt_ha.h"
+#include "seg_display.h"
 #include "settings.h"
 #include "timekeeping.h"
 #include "wifi_portal.h"
@@ -84,9 +85,7 @@ void OledUI::renderStatus() {
   }
 
   ssd.setCursor(0, 40);
-  char zone[8] = "";
-  struct tm lt;
-  if (timekeeping.localTime(lt)) strftime(zone, sizeof(zone), "%Z", &lt);
+  const char *zone = timekeeping.tzAbbrev();
   if (timekeeping.ntpSynced()) {
     char age[8];
     formatAge(time(nullptr) - timekeeping.lastSyncAt(), age, sizeof(age));
@@ -96,7 +95,9 @@ void OledUI::renderStatus() {
   }
 
   ssd.setCursor(0, 48);
-  if (autoDim.displayOff()) {
+  if (!segDisplay.enabled()) {
+    ssd.printf("Lux %.0f  display OFF", autoDim.lux());
+  } else if (autoDim.displayOff()) {
     ssd.printf("Lux %.0f  night blank", autoDim.lux());
   } else {
     ssd.printf("Lux %.0f  bri %d/15%s", autoDim.lux(), autoDim.level(),

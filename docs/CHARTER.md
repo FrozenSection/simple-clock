@@ -117,6 +117,9 @@ MQTT discovery, entities auto-created on the HA side:
 - **Brightness:** manual override control (0–15) plus an auto/manual mode
   switch — auto mode defers to the VEML7700-driven curve. Auto-curve tuning
   knobs (min brightness, night-blank lux threshold) exposed as number entities.
+- **Display switch:** master on/off for the 7-seg ("movie night") — HA scenes
+  and automations drive it. Runtime-only, never persisted: a power blip
+  brings the clock back on. Auto-dim keeps running while blanked.
 - **NTP sync:** configurable NTP server source (default public pool, with the
   option to point at a different host — useful once the Stratum-1 NTP server
   project is running), a manual "sync now" trigger, and a last-synced-time
@@ -163,6 +166,12 @@ MQTT discovery, entities auto-created on the HA side:
 
 ## Changelog
 
+- **v0.12 (2026-07-04):** fw v0.4.2: HA Display switch (movie-night blanking,
+  runtime-only). Fixed Timezone sensor stuck at "unknown": sensor states
+  aren't broker-retained, so change-only publishing strands entities — all
+  sensors now publish every cycle and immediately on connect; zone comes from
+  persistent tzname instead of strftime; last-sync payload moved to a static
+  buffer (ArduinoHA keeps the pointer).
 - **v0.11 (2026-07-03):** fw v0.4.1: timezone is now a portal setting (US
   zone dropdown + custom POSIX field, NVS-stored, default Eastern) — the last
   compile-time-only setting eliminated; clock is now fully move/gift-ready.

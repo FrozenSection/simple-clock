@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "dimming.h"
+#include "seg_display.h"
 #include "settings.h"
 #include "timekeeping.h"
 
@@ -21,6 +22,7 @@ static String brokerHost, brokerUser, brokerPass;
 
 // Controls
 static HANumber numBrightness("brightness");
+static HASwitch swDisplay("display");
 static HASwitch swAuto("auto_dim");
 static HASwitch sw24("format_24h");
 static HAButton btnSync("sync_now");
@@ -44,6 +46,12 @@ static void onBrightness(HANumeric value, HANumber *sender) {
   sender->setState(value);
   swAuto.setState(false);
   Serial.printf("[mqtt] brightness override %u\n", v);
+}
+
+static void onDisplay(bool state, HASwitch *sender) {
+  segDisplay.setEnabled(state);
+  sender->setState(state);
+  Serial.printf("[mqtt] display %s\n", state ? "on" : "off");
 }
 
 static void onAuto(bool state, HASwitch *sender) {
@@ -93,7 +101,11 @@ static void onConnected() {
   sw24.setState(settings.use24h(), true);
   numMinBright.setState((int32_t)settings.minBrightness(), true);
   numNightLux.setState(settings.nightBlankLux(), true);
+  swDisplay.setState(segDisplay.enabled(), true);
   bRtcBattery.setState(timekeeping.rtcLostPower(), true);
+  // Populate sensors immediately — waiting for the 60s tick leaves entities
+  // "unknown" after every (re)connect, since states aren't retained.
+  mqttHA.publishNow();
 }
 
 void MqttHA::begin() {
@@ -119,6 +131,12 @@ void MqttHA::begin() {
   numBrightness.setMax(15);
   numBrightness.setStep(1);
   numBrightness.onCommand(onBrightness);
+
+  // Movie-night switch: OFF blanks the 7-seg; auto-dim keeps running
+  // underneath so brightness is right the moment it comes back.
+  swDisplay.setName("Display");
+  swDisplay.setIcon("mdi:clock-digital");
+  swDisplay.onCommand(onDisplay);
 
   swAuto.setName("Auto brightness");
   swAuto.setIcon("mdi:brightness-auto");
@@ -191,29 +209,29 @@ bool MqttHA::connected() const {
   return _enabled && mqtt.isConnected();
 }
 
+void MqttHA::publishNow() {
+  _lastPublish = millis();
+  publishSensors();
+}
+
 void MqttHA::publishSensors() {
   sRssi.setValue((int32_t)WiFi.RSSI());
   sLux.setValue(autoDim.lux());
   sBright.setValue((int32_t)(autoDim.displayOff() ? 0 : autoDim.level()));
   sUptime.setValue((int32_t)(esp_timer_get_time() / 1000000LL));
 
-  if (timekeeping.timeValid()) {
-    struct tm lt;
-    timekeeping.localTime(lt);
-    char zone[8];
-    strftime(zone, sizeof(zone), "%Z", &lt);
-    static char lastZone[8] = "";
-    if (strcmp(zone, lastZone) != 0) {
-      strncpy(lastZone, zone, sizeof(lastZone));
-      sTimezone.setValue(zone);
-    }
-  }
+  // Every cycle, not on-change: states aren't retained on the broker, so a
+  // change-only publish can strand an entity at "unknown" (the original
+  // Timezone bug). tzname pointer is persistent — safe to hand to ArduinoHA.
+  const char *zone = timekeeping.tzAbbrev();
+  if (zone[0]) sTimezone.setValue(zone);
 
-  if (timekeeping.ntpSynced() && timekeeping.lastSyncAt() != _publishedSyncAt) {
-    _publishedSyncAt = timekeeping.lastSyncAt();
+  if (timekeeping.ntpSynced()) {
+    // static: HASensor keeps the pointer it's given, not a copy.
+    static char iso[24];
+    time_t syncAt = timekeeping.lastSyncAt();
     struct tm utc;
-    gmtime_r(&_publishedSyncAt, &utc);
-    char iso[24];
+    gmtime_r(&syncAt, &utc);
     strftime(iso, sizeof(iso), "%FT%TZ", &utc);
     sLastSync.setValue(iso);
     sDrift.setValue((int32_t)timekeeping.lastDrift());

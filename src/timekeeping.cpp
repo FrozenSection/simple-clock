@@ -115,3 +115,9 @@ bool Timekeeping::localTime(struct tm &out) {
   localtime_r(&now, &out);
   return true;
 }
+
+const char *Timekeeping::tzAbbrev() {
+  struct tm lt;
+  if (!localTime(lt)) return "";
+  return tzname[lt.tm_isdst > 0 ? 1 : 0];
+}

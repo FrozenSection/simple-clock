@@ -13,13 +13,13 @@ class MqttHA {
   void loop();
   bool enabled() const { return _enabled; }
   bool connected() const;
+  void publishNow();  // immediate sensor publish (used on connect)
 
  private:
   void publishSensors();
 
   bool _enabled = false;
   uint32_t _lastPublish = 0;
-  time_t _publishedSyncAt = 0;
 
   static const uint32_t PUBLISH_MS = 60000;
 };

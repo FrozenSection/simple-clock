@@ -202,7 +202,7 @@ void loop() {
   static uint32_t lastTick = 0;
   if (now - lastTick >= DISPLAY_TICK_MS) {
     lastTick = now;
-    if (autoDim.displayOff()) {
+    if (!segDisplay.enabled() || autoDim.displayOff()) {
       segDisplay.blank();
     } else {
       segDisplay.setBrightness(autoDim.level());

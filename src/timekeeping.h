@@ -32,6 +32,10 @@ class Timekeeping {
   // Local wall-clock time for display. Returns false if time isn't valid yet.
   bool localTime(struct tm &out);
 
+  // Active zone abbreviation ("EST"/"EDT"), from tzset's persistent tzname —
+  // no strftime, no buffer lifetime issues. Empty until time is valid.
+  const char *tzAbbrev();
+
   // Called from the SNTP task callback — queue only, no I2C.
   void queueNtpResult(time_t epoch);
 

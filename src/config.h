@@ -2,7 +2,7 @@
 
 #include <Arduino.h>
 
-#define FIRMWARE_VERSION "0.4.1"
+#define FIRMWARE_VERSION "0.4.2"
 
 // Default POSIX TZ (US Eastern). The active zone is a portal setting stored
 // in NVS — this is only the out-of-the-box value.

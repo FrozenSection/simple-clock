@@ -10,7 +10,9 @@ firmware decisions, HA entity plan, open items).
 
 ## Status
 
-Firmware v0.3.x — feature-complete and field-verified on final hardware:
+**v1.0.0 — complete and deployed.** Enclosure built (OLED left, display
+center, recessed open-aperture lux sensor right, button + power out the
+rear), firmware feature-complete and field-verified:
 
 - 7-seg local time from DS3231 (UTC + POSIX TZ), NTP resync with a sanity
   window guarding the RTC, VEML7700 auto-dim with night-blank
@@ -23,8 +25,6 @@ Firmware v0.3.x — feature-complete and field-verified on final hardware:
   air at `simpleclock.local`
 
 Bench serial commands (115200): `T<epoch>` `f` `b<0-15>` `a` `s` `p` `n`.
-
-Remaining work: enclosure design (SolidWorks), night-dim tuning in situ.
 
 ## Security note
 

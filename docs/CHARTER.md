@@ -148,11 +148,11 @@ MQTT discovery, entities auto-created on the HA side:
 - Layout (as you face the clock): OLED on the left, 7-segment display in the
   middle, VEML7700 on the right (flipped from the original plan after
   test-fitting). Longer enclosure, but gives each element its own zone.
-- VEML7700 recessed behind a transparent PETG window, positioned so it reads
-  room light without line-of-sight to the red digits (avoids an auto-dim
-  feedback loop; firmware hysteresis is the backstop, placement is the fix).
-  Cut the breakout's green power-LED jumper — it sits next to the sensor and
-  would glow through the window and bias night readings.
+- VEML7700 recessed in an open aperture — the planned PETG window was dropped
+  during the build: the bare recess baffles the display/TV light just as well
+  with zero attenuation, so the lux scale factor stays at 1.0 (the firmware
+  knob remains for future builds). Green power-LED jumper cut (sensor-adjacent
+  glow would bias night readings).
 - Open cutout for the 7-segment face — no tint or diffuser window.
 - OLED cutout on the front; the single button on the rear panel — rarely
   touched after setup. Rear presses push the unit backward, so either grippy
@@ -170,6 +170,11 @@ MQTT discovery, entities auto-created on the HA side:
 
 ## Changelog
 
+- **v1.0 (2026-07-04):** COMPLETE. Enclosure built and clock deployed under
+  the TV; VEML7700 recessed in an open aperture (PETG window dropped — better
+  optics, zero attenuation, lux scale stays 1.0). Firmware tagged v1.0.0 for
+  the 72-hour burn-in. Remaining knobs (night-blank threshold, min
+  brightness) are runtime HA settings, tuned in place.
 - **v0.13 (2026-07-04):** External audit (Codex) triage, fw v0.4.3: lux scale
   factor implemented (the long-promised PETG-window calibration, HA number
   0.1–5×, applied at read so all lux consumers see room-true values); library

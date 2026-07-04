@@ -191,8 +191,8 @@ void WifiPortal::handleSave() {
     return;
   }
   String ssid = server.arg("ssid");
-  if (ssid.length() == 0) {
-    server.send(400, "text/plain", "SSID required");
+  if (ssid.length() == 0 || ssid.length() > 32) {  // 802.11 SSID max
+    server.send(400, "text/plain", "SSID required (max 32 chars)");
     return;
   }
   // Blank password = keep the stored one (only when the SSID is unchanged —
@@ -201,17 +201,28 @@ void WifiPortal::handleSave() {
   if (wpass.length() == 0 && ssid == settings.wifiSsid()) {
     wpass = settings.wifiPass();
   }
+  if (wpass.length() > 64) wpass = wpass.substring(0, 64);  // WPA2 max
   settings.setWifi(ssid, wpass);
-  settings.setNtpServer(server.arg("ntp"));
+  String ntp = server.arg("ntp");
+  if (ntp.length() > 64) ntp = ntp.substring(0, 64);
+  settings.setNtpServer(ntp);
+  // TZ: prefer the custom field; reject junk that can't be a POSIX TZ (must
+  // start with a letter, sane length) so a typo can't break timekeeping.
   String tz = server.arg("tzc");
   if (tz.length() == 0) tz = server.arg("tz");
-  settings.setTz(tz);
+  if (tz.length() > 64 || (tz.length() > 0 && !isalpha(tz[0]))) tz = "";
+  settings.setTz(tz);  // empty falls back to stored/default
   settings.setUse24h(server.hasArg("h24"));
   // Blank MQTT password keeps the stored one so editing other fields is safe.
   String mpass = server.arg("mpass");
   if (mpass.length() == 0) mpass = settings.mqttPass();
-  settings.setMqtt(server.arg("mhost"), server.arg("mport").toInt(),
-                   server.arg("muser"), mpass);
+  String mhost = server.arg("mhost");
+  if (mhost.length() > 64) mhost = mhost.substring(0, 64);
+  String muser = server.arg("muser");
+  if (muser.length() > 64) muser = muser.substring(0, 64);
+  long mport = server.arg("mport").toInt();
+  if (mport < 1 || mport > 65535) mport = 1883;
+  settings.setMqtt(mhost, (uint16_t)mport, muser, mpass);
   server.send(200, "text/html; charset=utf-8",
               "<html><body style=\"font-family:sans-serif\"><h2>Saved</h2>"
               "<p>Rebooting — the clock will join <b>" + htmlEscape(ssid) +

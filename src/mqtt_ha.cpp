@@ -13,7 +13,7 @@ MqttHA mqttHA;
 
 static WiFiClient net;
 static HADevice device;
-static HAMqtt mqtt(net, device, 16);
+static HAMqtt mqtt(net, device, 18);
 
 // ArduinoHA stores the broker host/user/pass POINTERS, not copies — these
 // must outlive mqtt.begin(), so keep them in statics (a temporary String's
@@ -28,6 +28,7 @@ static HASwitch sw24("format_24h");
 static HAButton btnSync("sync_now");
 static HANumber numMinBright("min_brightness");
 static HANumber numNightLux("night_blank_lux", HANumber::PrecisionP1);
+static HANumber numLuxScale("lux_scale", HANumber::PrecisionP2);
 
 // Sensors
 static HASensorNumber sRssi("rssi", HASensorNumber::PrecisionP0);
@@ -93,6 +94,15 @@ static void onNightLux(HANumeric value, HANumber *sender) {
   Serial.printf("[mqtt] night blank below %.1f lux\n", v);
 }
 
+static void onLuxScale(HANumeric value, HANumber *sender) {
+  if (!value.isSet()) return;
+  float v = value.toFloat();
+  settings.setLuxScale(v);
+  autoDim.setLuxScale(settings.luxScale());
+  sender->setState(value);
+  Serial.printf("[mqtt] lux scale %.2f\n", settings.luxScale());
+}
+
 static void onConnected() {
   Serial.println("[mqtt] connected to broker");
   // Reflect current device state into HA once per connection.
@@ -101,6 +111,7 @@ static void onConnected() {
   sw24.setState(settings.use24h(), true);
   numMinBright.setState((int32_t)settings.minBrightness(), true);
   numNightLux.setState(settings.nightBlankLux(), true);
+  numLuxScale.setState(settings.luxScale(), true);
   swDisplay.setState(segDisplay.enabled(), true);
   bRtcBattery.setState(timekeeping.rtcLostPower(), true);
   // Populate sensors immediately — waiting for the 60s tick leaves entities
@@ -163,6 +174,15 @@ void MqttHA::begin() {
   numNightLux.setMax(100);
   numNightLux.setStep(0.5);
   numNightLux.onCommand(onNightLux);
+
+  // PETG-window compensation: set so the lux sensor matches a phone
+  // light-meter held beside the clock, once, after final assembly.
+  numLuxScale.setName("Lux scale factor");
+  numLuxScale.setIcon("mdi:tune-variant");
+  numLuxScale.setMin(0.1);
+  numLuxScale.setMax(5);
+  numLuxScale.setStep(0.05);
+  numLuxScale.onCommand(onLuxScale);
 
   sRssi.setName("WiFi signal");
   sRssi.setDeviceClass("signal_strength");

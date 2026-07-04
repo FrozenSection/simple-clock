@@ -61,6 +61,7 @@ bool AutoDim::begin() {
   _present = true;
   _minLevel = settings.minBrightness();
   _blankLux = settings.nightBlankLux();
+  _luxScale = settings.luxScale();
   writeConfig();
   return true;
 }
@@ -89,7 +90,7 @@ void AutoDim::loop(uint32_t nowMs) {
     return;
   }
 
-  float lux = als * RES[_gainIdx];
+  float lux = als * RES[_gainIdx] * _luxScale;
   _smoothedLux = (_smoothedLux < 0) ? lux : _smoothedLux + EMA_ALPHA * (lux - _smoothedLux);
 
   if (_blankLux > 0) {

@@ -53,8 +53,12 @@ hardcoded WiFi credentials — configured via an onboard AP + captive portal.
   never needs a recompile.
 - **Time source:** NTP resyncs the RTC periodically; RTC covers boot-before-WiFi
   and any outages. NTP results are sanity-checked before they may touch the
-  DS3231 (must fall in a mid-2026–2046 window — a corrupted packet, e.g. 1970,
-  is rejected and the system clock rolled back to the RTC). The RTC is only
+  DS3231 (must fall in a mid-2026–2038 window — a corrupted packet, e.g. 1970,
+  is rejected and the system clock rolled back to the RTC). The 2038 ceiling
+  is the platform's 32-bit time_t limit, not a choice: the whole time stack
+  wraps in Jan 2038 regardless. Remedy when it matters: rebuild on a 64-bit
+  time_t core (3.x+), raise NTP_SANE_MAX, OTA — the static_assert in config.h
+  is the signpost. The RTC is only
   rewritten when NTP disagrees by ≥2 s. SNTP's callback runs on another task,
   so it only queues the result; all validation and RTC I2C happen on the main
   loop task.
@@ -166,6 +170,16 @@ MQTT discovery, entities auto-created on the HA side:
 
 ## Changelog
 
+- **v0.13 (2026-07-04):** External audit (Codex) triage, fw v0.4.3: lux scale
+  factor implemented (the long-promised PETG-window calibration, HA number
+  0.1–5×, applied at read so all lux consumers see room-true values); library
+  versions pinned exactly; GitHub Actions CI compile check; portal input
+  clamps (SSID/password/host lengths, port 1–65535, POSIX-TZ sniff test);
+  charter's stale "2046" NTP window corrected to the platform-truth 2038.
+  Declined with rationale: secrets extraction (accepted-risk stands), SNTP
+  handoff mutex (volatile pair is sound on this platform; worst case is a
+  benign double-process), OTA button-gating (friction outweighs risk on a
+  trusted LAN).
 - **v0.12 (2026-07-04):** fw v0.4.2: HA Display switch (movie-night blanking,
   runtime-only). Fixed Timezone sensor stuck at "unknown": sensor states
   aren't broker-retained, so change-only publishing strands entities — all

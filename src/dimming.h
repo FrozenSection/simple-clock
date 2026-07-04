@@ -29,6 +29,9 @@ class AutoDim {
   bool displayOff() const { return !_manual && _blanked; }
   void setMinLevel(uint8_t v) { _minLevel = min(v, (uint8_t)15); }
   void setBlankLux(float v) { _blankLux = max(v, 0.0f); }
+  // PETG-window compensation — applied at read time, so smoothed lux, the
+  // night-blank threshold, and everything published all speak room-true lux.
+  void setLuxScale(float v) { _luxScale = constrain(v, 0.1f, 10.0f); }
 
   void setManual(uint8_t level);  // serial 'b' command / MQTT override later
   void setAuto();
@@ -46,6 +49,7 @@ class AutoDim {
   uint8_t _settleTicks = 0;
   uint8_t _minLevel = 0;
   float _blankLux = 0;
+  float _luxScale = 1.0f;
   bool _blanked = false;
   float _smoothedLux = -1;
   uint32_t _lastRead = 0;

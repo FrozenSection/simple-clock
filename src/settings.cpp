@@ -19,6 +19,14 @@ void Settings::begin() {
   _minBrightness = _prefs.getUChar("minbri", 0);
   // floats live in NVS as blobs; getFloat on a missing key logs an error
   _nightBlankLux = _prefs.isKey("nightlux") ? _prefs.getFloat("nightlux") : 0;
+  _luxScale = _prefs.isKey("luxscale") ? _prefs.getFloat("luxscale") : 1.0f;
+}
+
+void Settings::setLuxScale(float v) {
+  v = constrain(v, 0.1f, 10.0f);
+  if (v == _luxScale) return;
+  _luxScale = v;
+  _prefs.putFloat("luxscale", _luxScale);
 }
 
 void Settings::setMqtt(const String &host, uint16_t port, const String &user,

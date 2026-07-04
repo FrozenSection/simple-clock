@@ -33,6 +33,10 @@ class Settings {
   void setMinBrightness(uint8_t v);
   float nightBlankLux() const { return _nightBlankLux; }  // 0 = disabled
   void setNightBlankLux(float v);
+  // Compensates for the enclosure's PETG window attenuation; calibrate once
+  // against open-air readings after final assembly.
+  float luxScale() const { return _luxScale; }
+  void setLuxScale(float v);
 
  private:
   Preferences _prefs;
@@ -47,6 +51,7 @@ class Settings {
   String _mqttPass;
   uint8_t _minBrightness = 0;
   float _nightBlankLux = 0;
+  float _luxScale = 1.0f;
 };
 
 extern Settings settings;

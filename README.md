@@ -10,7 +10,7 @@ firmware decisions, HA entity plan, open items).
 
 ## Status
 
-**v1.0.0 — complete and deployed.** Enclosure built (OLED left, display
+**v1.x — complete and deployed.** Enclosure built (OLED left, display
 center, recessed open-aperture lux sensor right, button + power out the
 rear), firmware feature-complete and field-verified:
 

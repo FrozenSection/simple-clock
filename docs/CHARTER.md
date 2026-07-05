@@ -159,17 +159,36 @@ MQTT discovery, entities auto-created on the HA side:
   feet or a recessed/top-edge button pocket so a press doesn't slide the
   clock.
 
-## Open Items
+## Maintenance notes
 
-- Enclosure detail design: exact side-by-side dimensions, rear button
-  placement/recess, VEML7700 recess/baffle geometry
-- Night behavior tuning (min brightness vs. full blank below threshold) — do
-  after enclosure is built and sensor is in final position, via the MQTT knobs
-- Wiring diagram / breadboard validation before final assembly
-- Confirm DigiKey stock on the 7-segment display (#1270) at order time
+The build phase is complete (v1.0, 2026-07-04); everything below is
+care-and-feeding for a deployed appliance.
+
+- **Live tuning:** min brightness, night-blank lux, and lux scale are runtime
+  knobs (HA or the settings page) — tune in situ, no reflash.
+- **Health:** `simpleclock.local/status` (basic auth) returns JSON: fw,
+  uptime, heap, RSSI, MQTT/NTP state, RTC drift, lux, i2c errors. An HA
+  automation on device-unavailable >5 min is the recommended tripwire.
+- **CR1220:** expect ~a decade of shelf life (it only discharges during
+  outages). The HA "RTC battery" sensor trips after any boot where the RTC
+  lost time — that's the replacement signal. Enclosure has a service path.
+- **Dependencies:** exact-pinned in platformio.ini; re-pin only with a
+  reason and a hardware reverify. CI compiles every push.
+- **2038:** 32-bit time_t wraps in Jan 2038; remedy is a rebuild on a 64-bit
+  time_t core (3.x+), raise NTP_SANE_MAX, OTA. static_assert in config.h is
+  the signpost.
+- **Security posture:** compiled shared password (AP/web/OTA) is an accepted
+  LAN-only trade-off, documented in the README. First thing to revisit if
+  the clock ever lives on a less-trusted network.
 
 ## Changelog
 
+- **v1.2 (2026-07-05):** Codex re-audit triage, fw v1.1.1: invalid custom TZ
+  now preserves the previous zone instead of resetting to Eastern; /status
+  gains night_blank and its AP-mode auth comment matches behavior; lux-scale
+  bounds unified at 0.1–5 everywhere; settings-page CSS facelift (dark-mode
+  aware, dependency-free); README de-versioned to v1.x; Open Items replaced
+  by Maintenance notes. Security posture unchanged per owner decision.
 - **v1.1 (2026-07-05):** fw v1.1.0 (flash AFTER burn-in): settings page
   reaches parity with HA — sectioned Clock / WiFi / Home Assistant layout,
   adds min-brightness, night-blank lux, and lux-scale fields, plus a live

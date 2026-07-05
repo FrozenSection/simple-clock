@@ -23,7 +23,7 @@ void Settings::begin() {
 }
 
 void Settings::setLuxScale(float v) {
-  v = constrain(v, 0.1f, 10.0f);
+  v = constrain(v, 0.1f, 5.0f);  // matches the portal/HA UI bounds
   if (v == _luxScale) return;
   _luxScale = v;
   _prefs.putFloat("luxscale", _luxScale);

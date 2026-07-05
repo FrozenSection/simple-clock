@@ -37,13 +37,26 @@ static const TzOption TZ_OPTIONS[] = {
 static const char PAGE_TEMPLATE[] PROGMEM = R"HTML(<!DOCTYPE html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Simple Clock</title><style>
-body{font-family:sans-serif;max-width:420px;margin:24px auto;padding:0 12px}
-h3{margin:26px 0 2px;border-bottom:1px solid #ccc;padding-bottom:4px}
-label{display:block;margin:14px 0 4px}
-input[type=text],input[type=password],input[type=number],select{width:100%;padding:8px;box-sizing:border-box}
-button{margin-top:18px;padding:10px 22px}
-small{color:#666}
-.st{color:#555;font-size:13px;line-height:1.6;background:#f4f4f4;border-radius:6px;padding:8px 12px}
+:root{color-scheme:light dark}
+body{font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;
+max-width:440px;margin:28px auto;padding:0 16px;line-height:1.45}
+h2{font-weight:600;letter-spacing:.01em;margin:0 0 14px}
+h2::before{content:"";display:inline-block;width:10px;height:10px;
+border-radius:50%;background:#e53935;margin-right:10px}
+h3{margin:30px 0 2px;font-size:13px;font-weight:600;text-transform:uppercase;
+letter-spacing:.08em;color:#e53935}
+label{display:block;margin:14px 0 5px;font-size:14px}
+input[type=text],input[type=password],input[type=number],select{width:100%;
+padding:9px 10px;box-sizing:border-box;font-size:15px;border:1px solid
+rgba(128,128,128,.45);border-radius:8px;background:transparent;color:inherit}
+input:focus,select:focus{outline:2px solid #e53935;outline-offset:0;border-color:transparent}
+button{margin-top:22px;padding:12px 28px;font-size:15px;font-weight:600;
+color:#fff;background:#c62828;border:0;border-radius:8px;cursor:pointer}
+button:active{transform:scale(.98)}
+small{color:rgba(128,128,128,.9);font-weight:400;text-transform:none;letter-spacing:0}
+a{color:#e53935}
+.st{font-size:13px;line-height:1.7;background:rgba(128,128,128,.12);
+border-radius:10px;padding:10px 14px;font-variant-numeric:tabular-nums}
 </style></head><body><h2>Simple Clock</h2>
 <div class="st">v%FW% &middot; up %UP% &middot; %IP% &middot; %RSSI% dBm<br>
 MQTT: %MQ% &middot; NTP: %NTPST% &middot; %LUX% lx &middot; brightness %BRI%</div>
@@ -267,13 +280,14 @@ void WifiPortal::handleSave() {
   if (ntp.length() > 64) ntp = ntp.substring(0, 64);
   String oldNtp = settings.ntpServer();
   settings.setNtpServer(ntp);
-  // TZ: prefer the custom field; reject junk that can't be a POSIX TZ (must
-  // start with a letter, sane length) so a typo can't break timekeeping.
+  // TZ: prefer the custom field; a value that can't be a POSIX TZ (too long,
+  // doesn't start with a letter) PRESERVES the previous timezone — a typo
+  // must never silently reset the clock to the default zone.
+  String oldTz = settings.tz();
   String tz = server.arg("tzc");
   if (tz.length() == 0) tz = server.arg("tz");
-  if (tz.length() > 64 || (tz.length() > 0 && !isalpha(tz[0]))) tz = "";
-  String oldTz = settings.tz();
-  settings.setTz(tz);  // empty falls back to stored/default
+  if (tz.length() > 64 || (tz.length() > 0 && !isalpha(tz[0]))) tz = oldTz;
+  settings.setTz(tz);
   settings.setUse24h(server.hasArg("h24"));
   settings.setMinBrightness((uint8_t)constrain(server.arg("minbri").toInt(), 0L, 15L));
   settings.setNightBlankLux(constrain(server.arg("nightlux").toFloat(), 0.0f, 100.0f));
@@ -319,7 +333,9 @@ void WifiPortal::handleSave() {
               "<p><a href=\"/\">Back to settings</a></p></body></html>");
 }
 
-// Machine-readable health for remote check-ins (auth'd, both modes).
+// Machine-readable health for remote check-ins. Auth'd in STA mode; open in
+// AP mode by design — checkAuth() waives auth there, same as the setup form,
+// because AP mode implies physical presence.
 void WifiPortal::handleStatus() {
   if (!checkAuth()) return;
   time_t ntpAge = timekeeping.ntpSynced()
@@ -331,7 +347,7 @@ void WifiPortal::handleStatus() {
            "\"ip\":\"%s\",\"rssi\":%d,\"mqtt\":\"%s\","
            "\"ntp_age_s\":%ld,\"rtc_drift_s\":%ld,\"tz\":\"%s\","
            "\"time_valid\":%s,\"lux\":%.1f,\"brightness\":%d,"
-           "\"display_on\":%s,\"i2c_errors\":%lu}",
+           "\"display_on\":%s,\"night_blank\":%s,\"i2c_errors\":%lu}",
            FIRMWARE_VERSION, esp_timer_get_time() / 1000000LL,
            ESP.getFreeHeap(), ipString().c_str(),
            _connected ? WiFi.RSSI() : 0,
@@ -341,6 +357,7 @@ void WifiPortal::handleStatus() {
            timekeeping.timeValid() ? "true" : "false", autoDim.lux(),
            autoDim.displayOff() ? 0 : autoDim.level(),
            segDisplay.enabled() ? "true" : "false",
+           autoDim.displayOff() ? "true" : "false",
            (unsigned long)autoDim.readErrors());
   server.send(200, "application/json", buf);
 }

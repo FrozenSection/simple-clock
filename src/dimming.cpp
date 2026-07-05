@@ -62,6 +62,7 @@ bool AutoDim::begin() {
   _minLevel = settings.minBrightness();
   _blankLux = settings.nightBlankLux();
   _luxScale = settings.luxScale();
+  _boost = settings.brightnessBoost();
   writeConfig();
   return true;
 }
@@ -100,7 +101,7 @@ void AutoDim::loop(uint32_t nowMs) {
     _blanked = false;
   }
 
-  float target = CURVE_GAIN * log10f(_smoothedLux + 1.0f);
+  float target = CURVE_GAIN * log10f(_smoothedLux + 1.0f) + _boost;
   if (target > _level + DEADBAND && _level < 15) {
     _level++;
   } else if (target < _level - DEADBAND && _level > 0) {

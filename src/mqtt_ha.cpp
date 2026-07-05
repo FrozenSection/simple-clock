@@ -29,6 +29,7 @@ static HAButton btnSync("sync_now");
 static HANumber numMinBright("min_brightness");
 static HANumber numNightLux("night_blank_lux", HANumber::PrecisionP1);
 static HANumber numLuxScale("lux_scale", HANumber::PrecisionP2);
+static HANumber numBoost("brightness_boost");
 
 // Sensors
 static HASensorNumber sRssi("rssi", HASensorNumber::PrecisionP0);
@@ -101,6 +102,15 @@ static void onLuxScale(HANumeric value, HANumber *sender) {
   autoDim.setLuxScale(settings.luxScale());
   sender->setState(value);
   Serial.printf("[mqtt] lux scale %.2f\n", settings.luxScale());
+}
+
+static void onBoost(HANumeric value, HANumber *sender) {
+  if (!value.isSet()) return;
+  int8_t v = value.toInt8();
+  settings.setBrightnessBoost(v);
+  autoDim.setBoost(settings.brightnessBoost());
+  sender->setState(value);
+  Serial.printf("[mqtt] brightness boost %+d\n", settings.brightnessBoost());
 }
 
 static void onConnected() {
@@ -177,6 +187,15 @@ void MqttHA::begin() {
   numLuxScale.setStep(0.05);
   numLuxScale.onCommand(onLuxScale);
 
+  // Output-side curve shift for the tinted cover panel: same room lux,
+  // brighter display. Lux readings and thresholds stay honest.
+  numBoost.setName("Brightness boost");
+  numBoost.setIcon("mdi:brightness-7");
+  numBoost.setMin(-5);
+  numBoost.setMax(5);
+  numBoost.setStep(1);
+  numBoost.onCommand(onBoost);
+
   sRssi.setName("WiFi signal");
   sRssi.setDeviceClass("signal_strength");
   sRssi.setUnitOfMeasurement("dBm");
@@ -236,6 +255,7 @@ void MqttHA::syncControlStates() {
   numMinBright.setState((int32_t)settings.minBrightness(), true);
   numNightLux.setState(settings.nightBlankLux(), true);
   numLuxScale.setState(settings.luxScale(), true);
+  numBoost.setState((int32_t)settings.brightnessBoost(), true);
   swDisplay.setState(segDisplay.enabled(), true);
   bRtcBattery.setState(timekeeping.rtcLostPower(), true);
 }

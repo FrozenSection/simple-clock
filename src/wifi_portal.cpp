@@ -75,6 +75,8 @@ MQTT: %MQ% &middot; NTP: %NTPST% &middot; %LUX% lx &middot; brightness %BRI%</di
 <input type="number" name="nightlux" min="0" max="100" step="0.5" value="%NLUX%">
 <label>Lux scale factor <small>(window/recess compensation, 1.0 = none)</small></label>
 <input type="number" name="luxscale" min="0.1" max="5" step="0.05" value="%LSCALE%">
+<label>Brightness boost <small>(-5 to +5 — offsets the auto-dim curve, e.g. for a tinted cover panel)</small></label>
+<input type="number" name="boost" min="-5" max="5" step="1" value="%BOOST%">
 <h3>WiFi</h3>
 <label>Network</label>
 <input type="text" name="ssid" list="nets" value="%SSID%" required>
@@ -244,6 +246,7 @@ void WifiPortal::handleRoot() {
   page.replace("%MINB%", String(settings.minBrightness()));
   page.replace("%NLUX%", String(settings.nightBlankLux(), 1));
   page.replace("%LSCALE%", String(settings.luxScale(), 2));
+  page.replace("%BOOST%", String(settings.brightnessBoost()));
   page.replace("%MHOST%", htmlEscape(settings.mqttHost()));
   page.replace("%MPORT%", String(settings.mqttPort()));
   page.replace("%MUSER%", htmlEscape(settings.mqttUser()));
@@ -293,6 +296,7 @@ void WifiPortal::handleSave() {
   settings.setNightBlankLux(constrain(server.arg("nightlux").toFloat(), 0.0f, 100.0f));
   float lscale = server.arg("luxscale").toFloat();
   settings.setLuxScale(lscale > 0 ? lscale : 1.0f);
+  settings.setBrightnessBoost((int8_t)constrain(server.arg("boost").toInt(), -5L, 5L));
   // Blank MQTT password keeps the stored one so editing other fields is safe.
   String mpass = server.arg("mpass");
   if (mpass.length() == 0) mpass = settings.mqttPass();
@@ -322,6 +326,7 @@ void WifiPortal::handleSave() {
   autoDim.setMinLevel(settings.minBrightness());
   autoDim.setBlankLux(settings.nightBlankLux());
   autoDim.setLuxScale(settings.luxScale());
+  autoDim.setBoost(settings.brightnessBoost());
   if (settings.tz() != oldTz || settings.ntpServer() != oldNtp) {
     timekeeping.applyTimeConfig();
   }

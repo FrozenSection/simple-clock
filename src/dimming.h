@@ -32,6 +32,9 @@ class AutoDim {
   // PETG-window compensation — applied at read time, so smoothed lux, the
   // night-blank threshold, and everything published all speak room-true lux.
   void setLuxScale(float v) { _luxScale = constrain(v, 0.1f, 5.0f); }
+  // Output-side curve shift: same room lux, brighter (or dimmer) display.
+  // For tinted cover panels; doesn't touch lux readings or thresholds.
+  void setBoost(int8_t v) { _boost = constrain(v, (int8_t)-5, (int8_t)5); }
 
   void setManual(uint8_t level);  // serial 'b' command / MQTT override later
   void setAuto();
@@ -50,6 +53,7 @@ class AutoDim {
   uint8_t _minLevel = 0;
   float _blankLux = 0;
   float _luxScale = 1.0f;
+  int8_t _boost = 0;
   bool _blanked = false;
   float _smoothedLux = -1;
   uint32_t _lastRead = 0;

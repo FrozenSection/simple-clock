@@ -37,6 +37,10 @@ class Settings {
   // against open-air readings after final assembly.
   float luxScale() const { return _luxScale; }
   void setLuxScale(float v);
+  // Flat output-side shift on the auto-dim curve (-5..+5) — compensates the
+  // display sitting behind a tinted panel without corrupting lux readings.
+  int8_t brightnessBoost() const { return _brightnessBoost; }
+  void setBrightnessBoost(int8_t v);
 
  private:
   Preferences _prefs;
@@ -52,6 +56,7 @@ class Settings {
   uint8_t _minBrightness = 0;
   float _nightBlankLux = 0;
   float _luxScale = 1.0f;
+  int8_t _brightnessBoost = 0;
 };
 
 extern Settings settings;

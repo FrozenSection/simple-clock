@@ -20,6 +20,14 @@ void Settings::begin() {
   // floats live in NVS as blobs; getFloat on a missing key logs an error
   _nightBlankLux = _prefs.isKey("nightlux") ? _prefs.getFloat("nightlux") : 0;
   _luxScale = _prefs.isKey("luxscale") ? _prefs.getFloat("luxscale") : 1.0f;
+  _brightnessBoost = _prefs.getChar("boost", 0);
+}
+
+void Settings::setBrightnessBoost(int8_t v) {
+  v = constrain(v, (int8_t)-5, (int8_t)5);
+  if (v == _brightnessBoost) return;
+  _brightnessBoost = v;
+  _prefs.putChar("boost", v);
 }
 
 void Settings::setLuxScale(float v) {

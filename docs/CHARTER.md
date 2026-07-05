@@ -183,6 +183,12 @@ care-and-feeding for a deployed appliance.
 
 ## Changelog
 
+- **v1.3 (2026-07-05):** fw v1.2.0: "Brightness boost" knob (-5..+5, HA number
+  + portal field, NVS) — flat output-side shift on the auto-dim curve to
+  compensate the new tinted acrylic cover panel without corrupting lux
+  readings or night-blank semantics. Panel ordered from SendCutSend: Dark
+  Gray 7074 (light gray as backup), 5.5×2.75", 0.118", bolt pattern 5.0×2.25,
+  0.135" clearance holes for M3×5 into printed bosses, 0.2" corner radius.
 - **v1.2 (2026-07-05):** Codex re-audit triage, fw v1.1.1: invalid custom TZ
   now preserves the previous zone instead of resetting to Eastern; /status
   gains night_blank and its AP-mode auth comment matches behavior; lux-scale

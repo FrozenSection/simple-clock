@@ -23,6 +23,7 @@ class WifiPortal {
   void setupRoutes();
   void handleRoot();
   void handleSave();
+  void handleStatus();
   void handleCaptive();
   bool checkAuth();
 

@@ -21,6 +21,8 @@ class Timekeeping {
 
   void startNtp(const char *server);
   void forceSync();  // re-kick SNTP (HA "sync now" button); no-op before startNtp
+  // Re-apply TZ + NTP server from settings after a live portal edit.
+  void applyTimeConfig();
   bool ntpSynced() const { return _lastSyncAt != 0; }
   time_t lastSyncAt() const { return _lastSyncAt; }
   long lastDrift() const { return _lastDrift; }  // RTC vs NTP at last sync, s

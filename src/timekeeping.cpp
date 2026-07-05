@@ -58,6 +58,15 @@ void Timekeeping::forceSync() {
   configTzTime(settings.tz().c_str(), _ntpServer.c_str());  // re-init = immediate query
 }
 
+void Timekeeping::applyTimeConfig() {
+  setenv("TZ", settings.tz().c_str(), 1);
+  tzset();
+  // If NTP is already running, restart it with the (possibly new) server;
+  // otherwise the next WiFi connect picks the new settings up naturally.
+  if (_ntpServer.length()) startNtp(settings.ntpServer().c_str());
+  Serial.println("[time] TZ/NTP config re-applied");
+}
+
 void Timekeeping::queueNtpResult(time_t epoch) {
   _pendingEpoch = epoch;
   _pendingSync = true;

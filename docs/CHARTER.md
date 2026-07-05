@@ -170,6 +170,12 @@ MQTT discovery, entities auto-created on the HA side:
 
 ## Changelog
 
+- **v1.1 (2026-07-05):** fw v1.1.0 (flash AFTER burn-in): settings page
+  reaches parity with HA — sectioned Clock / WiFi / Home Assistant layout,
+  adds min-brightness, night-blank lux, and lux-scale fields, plus a live
+  status header. Clock-section saves apply immediately without reboot (and
+  republish to HA so the entities stay in sync); only WiFi/MQTT changes
+  reboot. New auth'd /status JSON endpoint for remote health checks.
 - **v1.0 (2026-07-04):** COMPLETE. Enclosure built and clock deployed under
   the TV; VEML7700 recessed in an open aperture (PETG window dropped — better
   optics, zero attenuation, lux scale stays 1.0). Firmware tagged v1.0.0 for

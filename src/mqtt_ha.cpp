@@ -105,17 +105,10 @@ static void onLuxScale(HANumeric value, HANumber *sender) {
 
 static void onConnected() {
   Serial.println("[mqtt] connected to broker");
-  // Reflect current device state into HA once per connection.
-  numBrightness.setState((int32_t)autoDim.level(), true);
-  swAuto.setState(!autoDim.isManual(), true);
-  sw24.setState(settings.use24h(), true);
-  numMinBright.setState((int32_t)settings.minBrightness(), true);
-  numNightLux.setState(settings.nightBlankLux(), true);
-  numLuxScale.setState(settings.luxScale(), true);
-  swDisplay.setState(segDisplay.enabled(), true);
-  bRtcBattery.setState(timekeeping.rtcLostPower(), true);
-  // Populate sensors immediately — waiting for the 60s tick leaves entities
+  // Reflect current device state into HA once per connection, and populate
+  // sensors immediately — waiting for the 60s tick leaves entities
   // "unknown" after every (re)connect, since states aren't retained.
+  mqttHA.syncControlStates();
   mqttHA.publishNow();
 }
 
@@ -230,8 +223,21 @@ bool MqttHA::connected() const {
 }
 
 void MqttHA::publishNow() {
+  if (!connected()) return;
   _lastPublish = millis();
   publishSensors();
+}
+
+void MqttHA::syncControlStates() {
+  if (!connected()) return;
+  numBrightness.setState((int32_t)autoDim.level(), true);
+  swAuto.setState(!autoDim.isManual(), true);
+  sw24.setState(settings.use24h(), true);
+  numMinBright.setState((int32_t)settings.minBrightness(), true);
+  numNightLux.setState(settings.nightBlankLux(), true);
+  numLuxScale.setState(settings.luxScale(), true);
+  swDisplay.setState(segDisplay.enabled(), true);
+  bRtcBattery.setState(timekeeping.rtcLostPower(), true);
 }
 
 void MqttHA::publishSensors() {

@@ -14,6 +14,9 @@ class MqttHA {
   bool enabled() const { return _enabled; }
   bool connected() const;
   void publishNow();  // immediate sensor publish (used on connect)
+  // Republish control-entity states (after a live portal edit changes
+  // settings behind HA's back). No-op when not connected.
+  void syncControlStates();
 
  private:
   void publishSensors();

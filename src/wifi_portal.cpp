@@ -7,6 +7,9 @@
 #include <WiFi.h>
 
 #include "config.h"
+#include "dimming.h"
+#include "mqtt_ha.h"
+#include "seg_display.h"
 #include "settings.h"
 #include "timekeeping.h"
 
@@ -35,36 +38,60 @@ static const char PAGE_TEMPLATE[] PROGMEM = R"HTML(<!DOCTYPE html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Simple Clock</title><style>
 body{font-family:sans-serif;max-width:420px;margin:24px auto;padding:0 12px}
+h3{margin:26px 0 2px;border-bottom:1px solid #ccc;padding-bottom:4px}
 label{display:block;margin:14px 0 4px}
-input[type=text],input[type=password],select{width:100%;padding:8px;box-sizing:border-box}
+input[type=text],input[type=password],input[type=number],select{width:100%;padding:8px;box-sizing:border-box}
 button{margin-top:18px;padding:10px 22px}
-</style></head><body><h2>Simple Clock setup</h2>
+small{color:#666}
+.st{color:#555;font-size:13px;line-height:1.6;background:#f4f4f4;border-radius:6px;padding:8px 12px}
+</style></head><body><h2>Simple Clock</h2>
+<div class="st">v%FW% &middot; up %UP% &middot; %IP% &middot; %RSSI% dBm<br>
+MQTT: %MQ% &middot; NTP: %NTPST% &middot; %LUX% lx &middot; brightness %BRI%</div>
 <form method="POST" action="/save">
-<label>WiFi network</label>
-<input type="text" name="ssid" list="nets" value="%SSID%" required>
-<datalist id="nets">%OPTS%</datalist>
-<label>WiFi password</label>
-<input type="password" name="pass" placeholder="(unchanged if blank)">
-<label>NTP server</label>
-<input type="text" name="ntp" value="%NTP%">
+<h3>Clock</h3>
+<label><input type="checkbox" name="h24" %H24%> 24-hour display</label>
 <label>Timezone</label>
 <select name="tz">%TZOPTS%</select>
-<label>Custom POSIX TZ (advanced — overrides the selection if filled)</label>
+<label>Custom POSIX TZ <small>(advanced — overrides the selection if filled)</small></label>
 <input type="text" name="tzc" value="%TZC%" placeholder="EST5EDT,M3.2.0,M11.1.0">
-<label><input type="checkbox" name="h24" %H24%> 24-hour display</label>
-<h3>MQTT / Home Assistant (optional)</h3>
-<label>Broker host</label>
+<label>NTP server</label>
+<input type="text" name="ntp" value="%NTP%">
+<label>Minimum brightness <small>(0-15, floor for auto-dim)</small></label>
+<input type="number" name="minbri" min="0" max="15" step="1" value="%MINB%">
+<label>Night blank below lux <small>(0 = never blank)</small></label>
+<input type="number" name="nightlux" min="0" max="100" step="0.5" value="%NLUX%">
+<label>Lux scale factor <small>(window/recess compensation, 1.0 = none)</small></label>
+<input type="number" name="luxscale" min="0.1" max="5" step="0.05" value="%LSCALE%">
+<h3>WiFi</h3>
+<label>Network</label>
+<input type="text" name="ssid" list="nets" value="%SSID%" required>
+<datalist id="nets">%OPTS%</datalist>
+<label>Password</label>
+<input type="password" name="pass" placeholder="(unchanged if blank)">
+<h3>Home Assistant (MQTT)</h3>
+<label>Broker host <small>(blank = MQTT off)</small></label>
 <input type="text" name="mhost" value="%MHOST%" placeholder="homeassistant.local">
 <label>Broker port</label>
 <input type="text" name="mport" value="%MPORT%">
-<label>MQTT username</label>
+<label>Username</label>
 <input type="text" name="muser" value="%MUSER%">
-<label>MQTT password</label>
+<label>Password</label>
 <input type="password" name="mpass" placeholder="(unchanged if blank)">
-<button>Save &amp; reboot</button>
+<button>Save</button>
+<p><small>Clock settings apply immediately; WiFi and MQTT changes reboot the
+clock.</small></p>
 </form>
-<p><a href="/update">Firmware update</a></p>
+<p><a href="/update">Firmware update</a> &middot; <a href="/status">Status JSON</a></p>
 </body></html>)HTML";
+
+// Short uptime/age formatter for the status line.
+static void fmtAge(time_t seconds, char *out, size_t n) {
+  if (seconds < 0) seconds = 0;
+  if (seconds < 60) snprintf(out, n, "%lds", (long)seconds);
+  else if (seconds < 3600) snprintf(out, n, "%ldm", (long)(seconds / 60));
+  else if (seconds < 86400) snprintf(out, n, "%ldh", (long)(seconds / 3600));
+  else snprintf(out, n, "%ldd", (long)(seconds / 86400));
+}
 
 // Everything echoed into the page — SSIDs (including neighbors' from the
 // scan), stored hosts/usernames — gets escaped. An SSID is attacker-supplied
@@ -133,6 +160,7 @@ void WifiPortal::setupRoutes() {
   server.collectHeaders(headers, 1);
   server.on("/", HTTP_GET, [this] { handleRoot(); });
   server.on("/save", HTTP_POST, [this] { handleSave(); });
+  server.on("/status", HTTP_GET, [this] { handleStatus(); });
   // Captive-portal probes from phones/laptops — redirect them to the form.
   const char *probes[] = {"/generate_204", "/gen_204", "/hotspot-detect.html",
                           "/ncsi.txt", "/connecttest.txt", "/fwlink",
@@ -171,13 +199,38 @@ void WifiPortal::handleRoot() {
               (sel ? " selected" : "") + ">" + z.name + "</option>";
   }
 
+  char up[8];
+  fmtAge(esp_timer_get_time() / 1000000LL, up, sizeof(up));
+  String ntpSt = "not synced";
+  if (timekeeping.ntpSynced()) {
+    char age[8];
+    fmtAge(time(nullptr) - timekeeping.lastSyncAt(), age, sizeof(age));
+    ntpSt = String(age) + " ago (" +
+            String(timekeeping.lastDrift()) + "s) " + timekeeping.tzAbbrev();
+  }
+
   String page = FPSTR(PAGE_TEMPLATE);
+  page.replace("%FW%", FIRMWARE_VERSION);
+  page.replace("%UP%", up);
+  page.replace("%IP%", ipString());
+  page.replace("%RSSI%", String(_connected ? WiFi.RSSI() : 0));
+  page.replace("%MQ%", !mqttHA.enabled() ? "off"
+                       : (mqttHA.connected() ? "connected" : "connecting"));
+  page.replace("%NTPST%", ntpSt);
+  page.replace("%LUX%", String(autoDim.lux(), 0));
+  page.replace("%BRI%", segDisplay.enabled()
+                            ? (autoDim.displayOff() ? String("night blank")
+                                                    : String(autoDim.level()))
+                            : String("display off"));
   page.replace("%SSID%", htmlEscape(settings.wifiSsid()));
   page.replace("%OPTS%", opts);
   page.replace("%NTP%", htmlEscape(settings.ntpServer()));
   page.replace("%TZOPTS%", tzOpts);
   page.replace("%TZC%", tzMatched ? "" : htmlEscape(settings.tz()));
   page.replace("%H24%", settings.use24h() ? "checked" : "");
+  page.replace("%MINB%", String(settings.minBrightness()));
+  page.replace("%NLUX%", String(settings.nightBlankLux(), 1));
+  page.replace("%LSCALE%", String(settings.luxScale(), 2));
   page.replace("%MHOST%", htmlEscape(settings.mqttHost()));
   page.replace("%MPORT%", String(settings.mqttPort()));
   page.replace("%MUSER%", htmlEscape(settings.mqttUser()));
@@ -202,17 +255,30 @@ void WifiPortal::handleSave() {
     wpass = settings.wifiPass();
   }
   if (wpass.length() > 64) wpass = wpass.substring(0, 64);  // WPA2 max
+
+  // Snapshot the reboot-requiring settings before writing.
+  String oldSsid = settings.wifiSsid(), oldWpass = settings.wifiPass();
+  String oldMhost = settings.mqttHost(), oldMuser = settings.mqttUser();
+  String oldMpass = settings.mqttPass();
+  uint16_t oldMport = settings.mqttPort();
+
   settings.setWifi(ssid, wpass);
   String ntp = server.arg("ntp");
   if (ntp.length() > 64) ntp = ntp.substring(0, 64);
+  String oldNtp = settings.ntpServer();
   settings.setNtpServer(ntp);
   // TZ: prefer the custom field; reject junk that can't be a POSIX TZ (must
   // start with a letter, sane length) so a typo can't break timekeeping.
   String tz = server.arg("tzc");
   if (tz.length() == 0) tz = server.arg("tz");
   if (tz.length() > 64 || (tz.length() > 0 && !isalpha(tz[0]))) tz = "";
+  String oldTz = settings.tz();
   settings.setTz(tz);  // empty falls back to stored/default
   settings.setUse24h(server.hasArg("h24"));
+  settings.setMinBrightness((uint8_t)constrain(server.arg("minbri").toInt(), 0L, 15L));
+  settings.setNightBlankLux(constrain(server.arg("nightlux").toFloat(), 0.0f, 100.0f));
+  float lscale = server.arg("luxscale").toFloat();
+  settings.setLuxScale(lscale > 0 ? lscale : 1.0f);
   // Blank MQTT password keeps the stored one so editing other fields is safe.
   String mpass = server.arg("mpass");
   if (mpass.length() == 0) mpass = settings.mqttPass();
@@ -223,13 +289,60 @@ void WifiPortal::handleSave() {
   long mport = server.arg("mport").toInt();
   if (mport < 1 || mport > 65535) mport = 1883;
   settings.setMqtt(mhost, (uint16_t)mport, muser, mpass);
+
+  // WiFi/MQTT changes need the reboot; everything else applies live.
+  bool reboot = settings.wifiSsid() != oldSsid || settings.wifiPass() != oldWpass ||
+                settings.mqttHost() != oldMhost || settings.mqttPort() != oldMport ||
+                settings.mqttUser() != oldMuser || settings.mqttPass() != oldMpass;
+  if (reboot) {
+    server.send(200, "text/html; charset=utf-8",
+                "<html><body style=\"font-family:sans-serif\"><h2>Saved</h2>"
+                "<p>Rebooting — the clock will join <b>" + htmlEscape(ssid) +
+                "</b>.</p></body></html>");
+    Serial.printf("[wifi] settings saved (ssid %s), rebooting\n", ssid.c_str());
+    delay(800);
+    ESP.restart();
+    return;
+  }
+
+  autoDim.setMinLevel(settings.minBrightness());
+  autoDim.setBlankLux(settings.nightBlankLux());
+  autoDim.setLuxScale(settings.luxScale());
+  if (settings.tz() != oldTz || settings.ntpServer() != oldNtp) {
+    timekeeping.applyTimeConfig();
+  }
+  mqttHA.syncControlStates();  // keep the HA knobs in agreement
+  Serial.println("[wifi] clock settings saved, applied live");
   server.send(200, "text/html; charset=utf-8",
               "<html><body style=\"font-family:sans-serif\"><h2>Saved</h2>"
-              "<p>Rebooting — the clock will join <b>" + htmlEscape(ssid) +
-              "</b>.</p></body></html>");
-  Serial.printf("[wifi] settings saved (ssid %s), rebooting\n", ssid.c_str());
-  delay(800);
-  ESP.restart();
+              "<p>Applied immediately — no reboot needed.</p>"
+              "<p><a href=\"/\">Back to settings</a></p></body></html>");
+}
+
+// Machine-readable health for remote check-ins (auth'd, both modes).
+void WifiPortal::handleStatus() {
+  if (!checkAuth()) return;
+  time_t ntpAge = timekeeping.ntpSynced()
+                      ? time(nullptr) - timekeeping.lastSyncAt()
+                      : -1;
+  char buf[420];
+  snprintf(buf, sizeof(buf),
+           "{\"fw\":\"%s\",\"uptime_s\":%lld,\"heap_free\":%u,"
+           "\"ip\":\"%s\",\"rssi\":%d,\"mqtt\":\"%s\","
+           "\"ntp_age_s\":%ld,\"rtc_drift_s\":%ld,\"tz\":\"%s\","
+           "\"time_valid\":%s,\"lux\":%.1f,\"brightness\":%d,"
+           "\"display_on\":%s,\"i2c_errors\":%lu}",
+           FIRMWARE_VERSION, esp_timer_get_time() / 1000000LL,
+           ESP.getFreeHeap(), ipString().c_str(),
+           _connected ? WiFi.RSSI() : 0,
+           !mqttHA.enabled() ? "off"
+                             : (mqttHA.connected() ? "connected" : "connecting"),
+           (long)ntpAge, timekeeping.lastDrift(), timekeeping.tzAbbrev(),
+           timekeeping.timeValid() ? "true" : "false", autoDim.lux(),
+           autoDim.displayOff() ? 0 : autoDim.level(),
+           segDisplay.enabled() ? "true" : "false",
+           (unsigned long)autoDim.readErrors());
+  server.send(200, "application/json", buf);
 }
 
 void WifiPortal::handleCaptive() {

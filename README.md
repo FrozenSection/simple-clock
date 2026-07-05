@@ -19,8 +19,12 @@ rear), firmware feature-complete and field-verified:
 - Captive-portal WiFi setup (AP `SimpleClk`, portal at 192.168.4.1) with
   MQTT/NTP/format settings; button long-press = WiFi reset
 - OLED diagnostics page (button short-press): WiFi/IP/MQTT/NTP/lux/uptime
-- Home Assistant via MQTT discovery: brightness override, auto/manual, 24-h
-  switch, sync-now, min-brightness + night-blank knobs, diagnostic sensors
+- Home Assistant via MQTT discovery (17 entities) — controls: brightness
+  override, auto/manual, display on/off (movie night), 24-h format, sync-now,
+  min-brightness, night-blank lux, lux scale, brightness boost; sensors: lux,
+  brightness, RSSI, uptime, last NTP sync, RTC drift, timezone, RTC battery
+- Settings page at `simpleclock.local` with full HA parity; live status
+  header; auth'd `/status` JSON for health checks
 - OTA at `/update` (basic auth); `scripts/ota.sh` builds + flashes over the
   air at `simpleclock.local`
 

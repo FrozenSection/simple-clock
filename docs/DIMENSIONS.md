@@ -40,7 +40,7 @@ Feather mechanical spec (authoritative), 📏 = typical value or unlisted —
 |---|---|---|
 | PCB | ~25.4 × 17.8 mm (standard Adafruit 1.0" × 0.7" breakout) | 📏 verify |
 | Mounting holes | 2, ~2.5 mm dia | 📏 |
-| Sensor element | small clear package near board center-end — the PETG window and recess center on the **sensor**, not the PCB | 📏 mark position |
+| Sensor element | small clear package near board center-end — the recess centers on the **sensor**, not the PCB (as built: open aperture, no window) | 📏 mark position |
 | Power LED | green, adjacent to sensor — **cut the LED jumper on the back** (glows through the window, biases night readings) | build note |
 
 ## 0.96" SSD1306 OLED (Hosyond, generic)
@@ -69,9 +69,9 @@ Generic module — dimensions vary by batch even within one 5-pack.
   beyond each jack plus bend radius; don't pin a cable against a wall.
 - **USB-C power:** cable + boot typically needs 25–30 mm behind the Feather's
   port; plan the rear cable exit accordingly.
-- **VEML7700 recess:** window on the right face (as viewed), sensor with no
-  line-of-sight to the red digits; PETG window attenuation gets calibrated in
-  firmware afterward.
+- **VEML7700 recess:** right face (as viewed), sensor with no line-of-sight
+  to the red digits. As built: open aperture — the planned PETG window was
+  dropped, so no lux-scale calibration needed (knob exists for future builds).
 - **7-seg brightness:** runs on QT 3.3 V by decision (understated for the
   living room) — no 5 V wire to route.
 - **CR1220 access:** RTC battery faces whichever way you mount it — leave a

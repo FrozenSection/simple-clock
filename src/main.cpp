@@ -1,10 +1,12 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <Wire.h>
+#include <esp_task_wdt.h>
 
 #include "buttons.h"
 #include "config.h"
 #include "dimming.h"
+#include "eventlog.h"
 #include "mqtt_ha.h"
 #include "oled.h"
 #include "seg_display.h"
@@ -75,6 +77,8 @@ static void handleSerial() {
     }
   } else if (cmd == 'p') {
     probeI2C();
+  } else if (cmd == 'l') {
+    Serial.print(eventLogText());
   } else if (cmd == 'n') {
     IPAddress ip;
     bool dnsOk = WiFi.hostByName("pool.ntp.org", ip);
@@ -89,7 +93,7 @@ static void handleSerial() {
       probe.stop();
     }
   } else {
-    Serial.println("[cmd] T<epoch> | f | b<0-15> | a | s | p | n");
+    Serial.println("[cmd] T<epoch> | f | b<0-15> | a | s | p | n | l");
   }
 }
 
@@ -150,6 +154,15 @@ void setup() {
   scanI2C();
 
   settings.begin();
+  logEvent("boot fw %s (#%lu, reset: %s)", FIRMWARE_VERSION,
+           (unsigned long)settings.bumpBootCount(), resetReasonName());
+
+  // Task watchdog: a hard-hung loop is the worst failure a clock can have
+  // (frozen wrong time forever). 30 s stall -> panic reboot, RTC restores
+  // correct time within seconds, and the reset reason names the culprit.
+  esp_task_wdt_init(30, true);
+  esp_task_wdt_add(NULL);
+
   segDisplay.begin();
   timekeeping.begin();
   autoDim.begin();
@@ -167,6 +180,7 @@ void setup() {
 }
 
 void loop() {
+  esp_task_wdt_reset();
   uint32_t now = millis();
 
   button.loop(now);
@@ -189,7 +203,7 @@ void loop() {
   if (!heldNow) resetFired = false;
   if (button.longPressed() && !portal.apMode()) {
     resetFired = true;
-    Serial.println("[btn] long press — WiFi reset");
+    logEvent("WiFi reset via button long-press");
     oled.showResetFired();
     delay(1500);         // let the message land before the reboot
     portal.wifiReset();  // clears WiFi creds only + restarts into AP mode

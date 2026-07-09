@@ -23,6 +23,12 @@ void Settings::begin() {
   _brightnessBoost = _prefs.getChar("boost", 0);
 }
 
+uint32_t Settings::bumpBootCount() {
+  _bootCount = _prefs.getUInt("boots", 0) + 1;
+  _prefs.putUInt("boots", _bootCount);
+  return _bootCount;
+}
+
 void Settings::setBrightnessBoost(int8_t v) {
   v = constrain(v, (int8_t)-5, (int8_t)5);
   if (v == _brightnessBoost) return;

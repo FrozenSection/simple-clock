@@ -5,6 +5,7 @@
 #include <sys/time.h>
 
 #include "config.h"
+#include "eventlog.h"
 #include "settings.h"
 #include "wifi_portal.h"
 
@@ -30,7 +31,7 @@ bool Timekeeping::begin() {
 
   if (rtc.lostPower()) {
     _rtcLostPower = true;
-    Serial.println("[time] DS3231 lost power — time invalid until set (check CR1220)");
+    logEvent("RTC lost power — check CR1220");
     return true;
   }
 
@@ -81,8 +82,7 @@ void Timekeeping::loop() {
     time_t age = time(nullptr) - _lastSyncAt;
     if (age > NTP_STALE_S && millis() - _lastKickMs >= NTP_KICK_INTERVAL_MS) {
       _lastKickMs = millis();
-      Serial.printf("[time] NTP stale (%ldm) — re-kicking SNTP\n",
-                    (long)(age / 60));
+      logEvent("NTP stale (%ldm) — re-kicked SNTP", (long)(age / 60));
       forceSync();
     }
   }
@@ -94,7 +94,7 @@ void Timekeeping::loop() {
   // SNTP has already set the system clock before we get here — validate,
   // and if the result is garbage, roll the system clock back to the RTC.
   if (epoch < NTP_SANE_MIN || epoch > NTP_SANE_MAX) {
-    Serial.printf("[time] REJECTED insane NTP result, epoch %ld\n", (long)epoch);
+    logEvent("REJECTED insane NTP result (epoch %ld)", (long)epoch);
     if (_rtcPresent && _timeValid) {
       DateTime now = rtc.now();
       struct timeval tv = {.tv_sec = (time_t)now.unixtime(), .tv_usec = 0};
@@ -104,8 +104,10 @@ void Timekeeping::loop() {
     return;
   }
 
+  bool firstSync = (_lastSyncAt == 0);
   _timeValid = true;
   _lastSyncAt = epoch;
+  if (firstSync) logEvent("first NTP sync of this boot");
 
   if (_rtcPresent) {
     time_t rtcEpoch = (time_t)rtc.now().unixtime();
@@ -113,7 +115,7 @@ void Timekeeping::loop() {
     _lastDrift = drift;
     if (labs(drift) >= 2) {
       rtc.adjust(DateTime((uint32_t)epoch));
-      Serial.printf("[time] NTP sync ok, RTC adjusted (drift %+lds)\n", drift);
+      logEvent("NTP sync: RTC adjusted, drift %+lds", drift);
     } else {
       Serial.printf("[time] NTP sync ok, RTC within %+lds — not rewritten\n", drift);
     }

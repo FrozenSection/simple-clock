@@ -8,6 +8,7 @@
 
 #include "config.h"
 #include "dimming.h"
+#include "eventlog.h"
 #include "mqtt_ha.h"
 #include "seg_display.h"
 #include "settings.h"
@@ -100,7 +101,7 @@ MQTT: %MQ% &middot; NTP: %NTPST% &middot; %LUX% lx &middot; brightness %BRI%</di
 <p><small>Clock settings apply immediately; WiFi and MQTT changes reboot the
 clock.</small></p>
 </form>
-<p><a href="/update">Firmware update</a> &middot; <a href="/status">Status JSON</a></p>
+<p><a href="/update">Firmware update</a> &middot; <a href="/status">Status JSON</a> &middot; <a href="/log">Event log</a></p>
 <script>
 var h24=%H24JS%,t=null;
 function pad(n){return n<10?"0"+n:n}
@@ -184,6 +185,10 @@ void WifiPortal::begin() {
   }
   setupRoutes();
   ElegantOTA.begin(&server, PORTAL_USER, AP_PASS);  // /update, basic auth
+  ElegantOTA.onStart([] { logEvent("OTA update started"); });
+  ElegantOTA.onEnd([](bool ok) {
+    logEvent("OTA %s", ok ? "flashed ok — rebooting" : "FAILED");
+  });
   server.begin();
 }
 
@@ -202,6 +207,10 @@ void WifiPortal::setupRoutes() {
   server.on("/", HTTP_GET, [this] { handleRoot(); });
   server.on("/save", HTTP_POST, [this] { handleSave(); });
   server.on("/status", HTTP_GET, [this] { handleStatus(); });
+  server.on("/log", HTTP_GET, [this] {
+    if (!checkAuth()) return;
+    server.send(200, "text/plain; charset=utf-8", eventLogText());
+  });
   // Captive-portal probes from phones/laptops — redirect them to the form.
   const char *probes[] = {"/generate_204", "/gen_204", "/hotspot-detect.html",
                           "/ncsi.txt", "/connecttest.txt", "/fwlink",
@@ -344,7 +353,7 @@ void WifiPortal::handleSave() {
                 "<html><body style=\"font-family:sans-serif\"><h2>Saved</h2>"
                 "<p>Rebooting — the clock will join <b>" + htmlEscape(ssid) +
                 "</b>.</p></body></html>");
-    Serial.printf("[wifi] settings saved (ssid %s), rebooting\n", ssid.c_str());
+    logEvent("settings saved (WiFi/MQTT changed) — rebooting");
     delay(800);
     ESP.restart();
     return;
@@ -358,7 +367,7 @@ void WifiPortal::handleSave() {
     timekeeping.applyTimeConfig();
   }
   mqttHA.syncControlStates();  // keep the HA knobs in agreement
-  Serial.println("[wifi] clock settings saved, applied live");
+  logEvent("clock settings saved via portal, applied live");
   server.send(200, "text/html; charset=utf-8",
               "<html><body style=\"font-family:sans-serif\"><h2>Saved</h2>"
               "<p>Applied immediately — no reboot needed.</p>"
@@ -379,14 +388,16 @@ void WifiPortal::handleStatus() {
     snprintf(localTime, sizeof(localTime), "%02d:%02d:%02d", lt.tm_hour,
              lt.tm_min, lt.tm_sec);
   }
-  char buf[480];
+  char buf[560];
   snprintf(buf, sizeof(buf),
-           "{\"fw\":\"%s\",\"uptime_s\":%lld,\"heap_free\":%u,"
+           "{\"fw\":\"%s\",\"boot_count\":%lu,\"reset_reason\":\"%s\","
+           "\"uptime_s\":%lld,\"heap_free\":%u,"
            "\"ip\":\"%s\",\"rssi\":%d,\"mqtt\":\"%s\","
            "\"ntp_age_s\":%ld,\"rtc_drift_s\":%ld,\"tz\":\"%s\","
            "\"local_time\":\"%s\",\"time_valid\":%s,\"lux\":%.1f,\"brightness\":%d,"
            "\"display_on\":%s,\"night_blank\":%s,\"i2c_errors\":%lu}",
-           FIRMWARE_VERSION, esp_timer_get_time() / 1000000LL,
+           FIRMWARE_VERSION, (unsigned long)settings.bootCount(),
+           resetReasonName(), esp_timer_get_time() / 1000000LL,
            ESP.getFreeHeap(), ipString().c_str(),
            _connected ? WiFi.RSSI() : 0,
            !mqttHA.enabled() ? "off"
@@ -421,8 +432,8 @@ void WifiPortal::loop() {
   bool up = WiFi.status() == WL_CONNECTED;
   if (up && !_connected) {
     _connected = true;
-    Serial.printf("[wifi] connected, IP %s, RSSI %d dBm\n",
-                  WiFi.localIP().toString().c_str(), WiFi.RSSI());
+    logEvent("WiFi connected, %s, %d dBm", WiFi.localIP().toString().c_str(),
+             WiFi.RSSI());
     // Re-announce on every (re)connect — mDNS can go silent after a WiFi
     // drop on this core, which would strand simpleclock.local until reboot.
     MDNS.end();
@@ -437,7 +448,7 @@ void WifiPortal::loop() {
   } else if (!up && _connected) {
     _connected = false;
     _attemptAt = millis();
-    Serial.println("[wifi] connection lost");
+    logEvent("WiFi connection lost");
   } else if (!up && millis() - _attemptAt >= WIFI_RETRY_MS) {
     _attemptAt = millis();
     Serial.println("[wifi] retrying connection");
@@ -455,7 +466,7 @@ int WifiPortal::rssi() const { return _connected ? WiFi.RSSI() : 0; }
 // Deliberately narrow: clears ONLY WiFi credentials. MQTT, NTP, and display
 // settings survive so re-running setup doesn't lose them.
 void WifiPortal::wifiReset() {
-  Serial.println("[wifi] reset — clearing WiFi settings");
+  logEvent("WiFi settings cleared — rebooting to setup");
   settings.clearWifi();
   delay(100);
   ESP.restart();

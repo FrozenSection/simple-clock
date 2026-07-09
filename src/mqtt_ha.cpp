@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "dimming.h"
+#include "eventlog.h"
 #include "seg_display.h"
 #include "settings.h"
 #include "timekeeping.h"
@@ -13,7 +14,7 @@ MqttHA mqttHA;
 
 static WiFiClient net;
 static HADevice device;
-static HAMqtt mqtt(net, device, 18);
+static HAMqtt mqtt(net, device, 22);
 
 // ArduinoHA stores the broker host/user/pass POINTERS, not copies — these
 // must outlive mqtt.begin(), so keep them in statics (a temporary String's
@@ -30,6 +31,7 @@ static HANumber numMinBright("min_brightness");
 static HANumber numNightLux("night_blank_lux", HANumber::PrecisionP1);
 static HANumber numLuxScale("lux_scale", HANumber::PrecisionP2);
 static HANumber numBoost("brightness_boost");
+static HAButton btnRestart("restart");
 
 // Sensors
 static HASensorNumber sRssi("rssi", HASensorNumber::PrecisionP0);
@@ -39,6 +41,7 @@ static HASensorNumber sUptime("uptime", HASensorNumber::PrecisionP0);
 static HASensorNumber sDrift("rtc_drift", HASensorNumber::PrecisionP0);
 static HASensor sLastSync("last_sync");
 static HASensor sTimezone("timezone");
+static HASensor sClockTime("clock_time");
 static HABinarySensor bRtcBattery("rtc_battery");
 
 static void onBrightness(HANumeric value, HANumber *sender) {
@@ -75,6 +78,12 @@ static void on24h(bool state, HASwitch *sender) {
 
 static void onSyncNow(HAButton *) {
   timekeeping.forceSync();
+}
+
+static void onRestart(HAButton *) {
+  logEvent("restart requested via HA");
+  delay(300);  // let the log line and MQTT ack out
+  ESP.restart();
 }
 
 static void onMinBright(HANumeric value, HANumber *sender) {
@@ -164,6 +173,10 @@ void MqttHA::begin() {
   btnSync.setIcon("mdi:clock-check");
   btnSync.onCommand(onSyncNow);
 
+  btnRestart.setName("Restart");
+  btnRestart.setDeviceClass("restart");
+  btnRestart.onCommand(onRestart);
+
   numMinBright.setName("Min brightness");
   numMinBright.setIcon("mdi:brightness-4");
   numMinBright.setMin(0);
@@ -221,6 +234,12 @@ void MqttHA::begin() {
   sTimezone.setName("Timezone");
   sTimezone.setIcon("mdi:map-clock");
 
+  // The clock's own displayed time, as a timestamp entity — lets HA audit
+  // the one thing this device exists to produce (alert if it diverges from
+  // HA's now() by more than a few seconds).
+  sClockTime.setName("Clock time");
+  sClockTime.setDeviceClass("timestamp");
+
   // ON = the RTC lost time while unpowered — a first boot, or a dead CR1220
   // during an outage. device_class battery renders it as a low-battery alert.
   bRtcBattery.setName("RTC battery");
@@ -272,6 +291,16 @@ void MqttHA::publishSensors() {
   const char *zone = timekeeping.tzAbbrev();
   if (zone[0]) sTimezone.setValue(zone);
 
+  if (timekeeping.timeValid()) {
+    // static: HASensor keeps the pointer it's given, not a copy.
+    static char isoNow[28];
+    time_t now = time(nullptr);
+    struct tm lt;
+    localtime_r(&now, &lt);
+    strftime(isoNow, sizeof(isoNow), "%FT%T%z", &lt);
+    sClockTime.setValue(isoNow);
+  }
+
   if (timekeeping.ntpSynced()) {
     // static: HASensor keeps the pointer it's given, not a copy.
     static char iso[24];
@@ -310,8 +339,16 @@ void MqttHA::loop() {
     lastState = state;
     Serial.printf("[mqtt] state: %s\n", stateName(state));
   }
+  // Event-log only the connected/disconnected transitions — per-retry state
+  // churn during a broker outage would flood the ring buffer.
+  static bool lastConn = false;
+  bool conn = mqtt.isConnected();
+  if (conn != lastConn) {
+    lastConn = conn;
+    logEvent("MQTT %s", conn ? "connected" : "disconnected");
+  }
 
-  if (!mqtt.isConnected()) return;
+  if (!conn) return;
 
   uint32_t now = millis();
   if (now - _lastPublish >= PUBLISH_MS) {

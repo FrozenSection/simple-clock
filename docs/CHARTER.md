@@ -183,6 +183,13 @@ care-and-feeding for a deployed appliance.
 
 ## Changelog
 
+- **v1.5 (2026-07-09):** fw v1.4.0 "black box": reset reason + NVS boot
+  counter (in /status, boot log, event log); RAM ring event log (48 entries:
+  boots, WiFi/MQTT transitions, NTP anomalies, OTA, settings changes) at
+  auth'd /log + serial 'l'; 30 s task watchdog (hung loop → auto-reboot with
+  named reason, RTC restores time in seconds); HA Restart button; HA "Clock
+  time" timestamp sensor — the displayed time itself, so HA can audit the
+  clock's actual job (drift-vs-now alert automation now possible).
 - **v1.4 (2026-07-09):** fw v1.3.0: live clock on the settings page (big red
   digits under the title, ticks client-side, resyncs from the device every
   minute, honors 12/24 h — it IS a clock, after all). /status gains

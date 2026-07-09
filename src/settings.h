@@ -42,6 +42,9 @@ class Settings {
   int8_t brightnessBoost() const { return _brightnessBoost; }
   void setBrightnessBoost(int8_t v);
 
+  uint32_t bumpBootCount();  // call once per boot
+  uint32_t bootCount() const { return _bootCount; }
+
  private:
   Preferences _prefs;
   bool _use24h = false;
@@ -57,6 +60,7 @@ class Settings {
   float _nightBlankLux = 0;
   float _luxScale = 1.0f;
   int8_t _brightnessBoost = 0;
+  uint32_t _bootCount = 0;
 };
 
 extern Settings settings;

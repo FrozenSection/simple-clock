@@ -6,6 +6,7 @@
 
 #include "config.h"
 #include "settings.h"
+#include "wifi_portal.h"
 
 Timekeeping timekeeping;
 
@@ -73,6 +74,19 @@ void Timekeeping::queueNtpResult(time_t epoch) {
 }
 
 void Timekeeping::loop() {
+  // NTP watchdog: SNTP is supposed to poll hourly, but a run of transient
+  // failures leaves it quietly stale. Re-kick it, with a backoff so a dead
+  // NTP server can't make us hammer DNS.
+  if (_lastSyncAt && portal.connected()) {
+    time_t age = time(nullptr) - _lastSyncAt;
+    if (age > NTP_STALE_S && millis() - _lastKickMs >= NTP_KICK_INTERVAL_MS) {
+      _lastKickMs = millis();
+      Serial.printf("[time] NTP stale (%ldm) — re-kicking SNTP\n",
+                    (long)(age / 60));
+      forceSync();
+    }
+  }
+
   if (!_pendingSync) return;
   _pendingSync = false;
   time_t epoch = _pendingEpoch;

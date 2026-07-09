@@ -183,6 +183,12 @@ care-and-feeding for a deployed appliance.
 
 ## Changelog
 
+- **v1.4 (2026-07-09):** fw v1.3.0: live clock on the settings page (big red
+  digits under the title, ticks client-side, resyncs from the device every
+  minute, honors 12/24 h — it IS a clock, after all). /status gains
+  local_time. NTP watchdog added after burn-in observation of a 2.7 h-stale
+  sync: if SNTP goes quiet >2 h while WiFi is up, re-kick it (15 min
+  backoff). Burn-in verdict: 4.2 days, heap flat, drift +1 s, 0 i2c errors.
 - **v1.3 (2026-07-05):** fw v1.2.0: "Brightness boost" knob (-5..+5, HA number
   + portal field, NVS) — flat output-side shift on the auto-dim curve to
   compensate the new tinted acrylic cover panel without corrupting lux

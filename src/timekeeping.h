@@ -47,6 +47,7 @@ class Timekeeping {
   bool _rtcLostPower = false;
   time_t _lastSyncAt = 0;
   long _lastDrift = 0;
+  uint32_t _lastKickMs = 0;
   String _ntpServer;
   volatile bool _pendingSync = false;
   volatile time_t _pendingEpoch = 0;

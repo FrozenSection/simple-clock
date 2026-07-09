@@ -57,7 +57,11 @@ small{color:rgba(128,128,128,.9);font-weight:400;text-transform:none;letter-spac
 a{color:#e53935}
 .st{font-size:13px;line-height:1.7;background:rgba(128,128,128,.12);
 border-radius:10px;padding:10px 14px;font-variant-numeric:tabular-nums}
+#clk{font-size:58px;font-weight:600;color:#e53935;text-align:center;
+margin:4px 0 14px;font-variant-numeric:tabular-nums;letter-spacing:.03em}
+#clk small{font-size:20px;color:rgba(229,57,53,.7);font-weight:400}
 </style></head><body><h2>Simple Clock</h2>
+<div id="clk">--:--:--</div>
 <div class="st">v%FW% &middot; up %UP% &middot; %IP% &middot; %RSSI% dBm<br>
 MQTT: %MQ% &middot; NTP: %NTPST% &middot; %LUX% lx &middot; brightness %BRI%</div>
 <form method="POST" action="/save">
@@ -97,6 +101,28 @@ MQTT: %MQ% &middot; NTP: %NTPST% &middot; %LUX% lx &middot; brightness %BRI%</di
 clock.</small></p>
 </form>
 <p><a href="/update">Firmware update</a> &middot; <a href="/status">Status JSON</a></p>
+<script>
+var h24=%H24JS%,t=null;
+function pad(n){return n<10?"0"+n:n}
+function draw(){
+  if(!t){return}
+  var h=t[0],ap="";
+  if(!h24){ap=h>=12?" PM":" AM";h=h%12;if(h===0)h=12}
+  document.getElementById("clk").innerHTML=
+    (h24?pad(h):h)+":"+pad(t[1])+":"+pad(t[2])+(ap?"<small>"+ap+"</small>":"");
+}
+function tick(){
+  if(!t){return}
+  if(++t[2]>59){t[2]=0;if(++t[1]>59){t[1]=0;t[0]=(t[0]+1)%24}}
+  draw();
+}
+function sync(){
+  fetch("/status").then(function(r){return r.json()}).then(function(j){
+    if(j.local_time){t=j.local_time.split(":").map(Number);draw()}
+  }).catch(function(){});
+}
+sync();setInterval(tick,1000);setInterval(sync,60000);
+</script>
 </body></html>)HTML";
 
 // Short uptime/age formatter for the status line.
@@ -247,6 +273,7 @@ void WifiPortal::handleRoot() {
   page.replace("%NLUX%", String(settings.nightBlankLux(), 1));
   page.replace("%LSCALE%", String(settings.luxScale(), 2));
   page.replace("%BOOST%", String(settings.brightnessBoost()));
+  page.replace("%H24JS%", settings.use24h() ? "true" : "false");
   page.replace("%MHOST%", htmlEscape(settings.mqttHost()));
   page.replace("%MPORT%", String(settings.mqttPort()));
   page.replace("%MUSER%", htmlEscape(settings.mqttUser()));
@@ -346,12 +373,18 @@ void WifiPortal::handleStatus() {
   time_t ntpAge = timekeeping.ntpSynced()
                       ? time(nullptr) - timekeeping.lastSyncAt()
                       : -1;
-  char buf[420];
+  char localTime[10] = "";
+  struct tm lt;
+  if (timekeeping.localTime(lt)) {
+    snprintf(localTime, sizeof(localTime), "%02d:%02d:%02d", lt.tm_hour,
+             lt.tm_min, lt.tm_sec);
+  }
+  char buf[480];
   snprintf(buf, sizeof(buf),
            "{\"fw\":\"%s\",\"uptime_s\":%lld,\"heap_free\":%u,"
            "\"ip\":\"%s\",\"rssi\":%d,\"mqtt\":\"%s\","
            "\"ntp_age_s\":%ld,\"rtc_drift_s\":%ld,\"tz\":\"%s\","
-           "\"time_valid\":%s,\"lux\":%.1f,\"brightness\":%d,"
+           "\"local_time\":\"%s\",\"time_valid\":%s,\"lux\":%.1f,\"brightness\":%d,"
            "\"display_on\":%s,\"night_blank\":%s,\"i2c_errors\":%lu}",
            FIRMWARE_VERSION, esp_timer_get_time() / 1000000LL,
            ESP.getFreeHeap(), ipString().c_str(),
@@ -359,6 +392,7 @@ void WifiPortal::handleStatus() {
            !mqttHA.enabled() ? "off"
                              : (mqttHA.connected() ? "connected" : "connecting"),
            (long)ntpAge, timekeeping.lastDrift(), timekeeping.tzAbbrev(),
+           localTime,
            timekeeping.timeValid() ? "true" : "false", autoDim.lux(),
            autoDim.displayOff() ? 0 : autoDim.level(),
            segDisplay.enabled() ? "true" : "false",

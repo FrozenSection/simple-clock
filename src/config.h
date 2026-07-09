@@ -2,7 +2,7 @@
 
 #include <Arduino.h>
 
-#define FIRMWARE_VERSION "1.2.0"
+#define FIRMWARE_VERSION "1.3.0"
 
 // Default POSIX TZ (US Eastern). The active zone is a portal setting stored
 // in NVS — this is only the out-of-the-box value.
@@ -25,6 +25,12 @@ constexpr time_t NTP_SANE_MAX = 2145916800;
 static_assert(NTP_SANE_MAX > NTP_SANE_MIN, "NTP sanity window overflowed time_t");
 
 constexpr uint32_t WIFI_RETRY_MS = 30000;
+
+// NTP watchdog: SNTP polls hourly, but transient DNS/pool failures can make
+// it go quiet (observed: 2.7h stale during burn-in). Past this staleness,
+// re-kick SNTP, at most once per interval.
+constexpr time_t NTP_STALE_S = 2 * 3600;
+constexpr uint32_t NTP_KICK_INTERVAL_MS = 15 * 60 * 1000;
 
 // The single button switches to GND, internal pull-up. Short press: OLED
 // wake; 5 s hold: WiFi reset. (12/24 h moved to portal settings + HA.)
